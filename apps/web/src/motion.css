@@ -1,0 +1,23 @@
+:root { --ease-out: cubic-bezier(.22,.8,.24,1); --ease-spring: cubic-bezier(.34,1.4,.64,1); }
+@keyframes msg-in { from { opacity: 0; translate: 0 10px; } }
+@keyframes block-in { from { opacity: 0; translate: 0 5px; } }
+@keyframes starter-in { from { opacity: 0; translate: 0 8px; scale: .97; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .icon-button, .header-action, .response-actions button, .starters button, .artifact-card, .ws-link, .ws-row, .ws-session, .ws-icon, .run-toggle, .citation, .send, .composer {
+    transition: background-color .16s, border-color .16s, color .16s, box-shadow .2s, translate .2s var(--ease-out), scale .16s var(--ease-out), opacity .16s;
+  }
+  .starters button:hover, .artifact-card:hover { translate: 0 -2px; }
+  .send:not(:disabled):hover, .citation:hover { scale: 1.08; }
+  .send:not(:disabled):active, .icon-button:active, .response-actions button:active { scale: .92; }
+
+  .conversation-turn.is-fresh .user-message { animation: msg-in .32s var(--ease-out) both; }
+  .conversation-turn.is-fresh .assistant-head, .conversation-turn.is-fresh .run-activity { animation: msg-in .4s var(--ease-out) .08s both; }
+  .conversation-turn.is-fresh .answer > * { animation: block-in .26s var(--ease-out) both; }
+
+  .starters button { animation: starter-in .45s var(--ease-out) both; }
+  .starters button:nth-child(2) { animation-delay: .05s; }
+
+  .cite-card { display: grid; gap: 2px; visibility: hidden; opacity: 0; translate: 0 4px; pointer-events: none; transition: opacity .15s, translate .18s var(--ease-out), visibility 0s .18s; }
+  .cite-wrap:hover .cite-card, .cite-wrap:focus-within .cite-card { visibility: visible; opacity: 1; translate: 0 0; transition-delay: 0s; }
+}

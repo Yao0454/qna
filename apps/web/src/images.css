@@ -1,0 +1,18 @@
+.composer-tools .add-image { margin-inline-end:auto; color:var(--muted); }
+.add-image:focus-visible,.image-preview:focus-visible,.image-remove:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.image-attachment { position:relative; width:fit-content; max-width:100%; }
+.image-attachment.is-draft { margin:0 4px 10px 0; }
+.image-preview { display:block; border-radius:10px; overflow:hidden; background:var(--muted-surface); }
+.image-preview img { display:block; max-width:min(260px,55vw); max-height:160px; object-fit:contain; }
+.is-draft .image-preview img { width:64px; height:64px; object-fit:cover; }
+.image-remove { display:grid; place-items:center; position:absolute; top:-5px; right:-6px; width:23px; height:23px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--ink); }
+.attachment-error,.image-placeholder { margin:4px 0; font-size:12px; color:var(--muted); }
+.image-placeholder { display:flex; align-items:center; gap:5px; }
+.user-message .image-attachment { margin-inline-start:auto; }
+.user-message:has(.image-attachment) > span { display:block; margin-top:7px; }
+.image-model-note { display:block; margin-top:5px; font-size:12px; color:var(--muted); }
+.workbench-dialog:has(.attachment-lightbox) { width:fit-content; max-width:min(90vw,1000px); }
+.attachment-lightbox { padding:10px; }
+.attachment-lightbox header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:0 2px 8px; }
+.attachment-lightbox h2 { margin:0; font-size:14px; overflow-wrap:anywhere; }
+.attachment-lightbox img { display:block; max-width:100%; max-height:75vh; margin:auto; object-fit:contain; }

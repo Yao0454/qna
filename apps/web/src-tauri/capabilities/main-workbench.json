@@ -1,0 +1,15 @@
+{
+  "identifier": "main-workbench",
+  "description": "工作台可向本机 Agent 发送对话。",
+  "windows": ["main"],
+  "permissions": [
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "http://127.0.0.1:28766/api/assistant" },
+        { "url": "http://127.0.0.1:28766/api/assistant/runs/:runId/events" },
+        { "url": "http://127.0.0.1:28766/api/assistant/runs/:runId/decision" }
+      ]
+    }
+  ]
+}

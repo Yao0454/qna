@@ -1,0 +1,23 @@
+# 运行数据与密钥不入库
+/data/
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node / Tauri
+node_modules/
+dist/
+target/
+
+# 系统
+.DS_Store

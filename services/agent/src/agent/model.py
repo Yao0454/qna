@@ -1,0 +1,166 @@
+"""配置本地 vLLM 聊天模型，并为 vLLM 和 MCP 入口校验本地地址。"""
+
+import json
+import os
+import re
+from functools import cache
+from urllib.parse import urlsplit
+
+import httpx
+from langchain_openai import ChatOpenAI
+
+from .activity import NoteEdit, capture_reasoning
+
+REPLY_MAX_TOKENS = 40_960
+
+
+def local_url(value: str) -> str:
+    """返回通过校验的本地 HTTP 地址，供模型客户端和 MCP 客户端使用。"""
+    url = urlsplit(value)
+    if url.scheme != "http" or url.hostname != "127.0.0.1" or url.username is not None:
+        raise ValueError("本地服务地址须使用 http://127.0.0.1:<端口>")
+    return value
+
+
+class LocalChatModel(ChatOpenAI):
+    """Convert vLLM reasoning deltas to presence signals at the model boundary."""
+
+    def _get_request_payload(self, input_, *, stop=None, **kwargs):
+        payload = super()._get_request_payload(input_, stop=stop, **kwargs)
+        if not payload.get("extra_body", {}).get("chat_template_kwargs", {}).get("enable_thinking"):
+            return payload
+        question = next(
+            (m.get("content") for m in reversed(payload["messages"]) if m["role"] == "user"), None
+        )
+        # Reserve the fast path for short, single-purpose lookups and calculations.
+        # An unrestricted thinking budget is important for open-ended analysis.
+        if (
+            isinstance(question, str)
+            and len(question) <= 120
+            and re.search(r"查一下|是多少|算出|算一下|一句话|两句话", question)
+            and not re.search(r"原因|为什么|综合|对比|推断|详细|风险", question)
+        ):
+            payload["extra_body"] = {**payload["extra_body"], "thinking_token_budget": 64}
+        return payload
+
+    def _convert_chunk_to_generation_chunk(self, chunk, default_chunk_class, base_generation_info):
+        choices = chunk.get("choices") or []
+        if choices and (delta := choices[0].get("delta")):
+            # Discard both provider spellings before LangChain constructs the message.
+            reasoning = delta.pop("reasoning", None)
+            legacy_reasoning = delta.pop("reasoning_content", None)
+            fragment = reasoning or legacy_reasoning
+            has_reasoning = isinstance(fragment, str) and bool(fragment)
+            if has_reasoning:
+                capture_reasoning(fragment)
+        else:
+            has_reasoning = False
+        converted = super()._convert_chunk_to_generation_chunk(
+            chunk, default_chunk_class, base_generation_info
+        )
+        if has_reasoning and converted is not None:
+            converted.message.response_metadata["reasoning_active"] = True
+        return converted
+
+
+# 基座和 Adapter 的客户端共用同一个 vLLM 地址和 HTTP 连接池。
+base_url = local_url(os.environ.get("QNA_LLM_BASE_URL", "http://127.0.0.1:8000/v1"))
+_http_client = httpx.Client(trust_env=False)
+_http_async_client = httpx.AsyncClient(trust_env=False)
+
+
+# 同一个模型名复用同一个 Python 客户端。vLLM 收到请求后才选择对应的 Adapter。
+@cache
+def get_local_model(model_id: str, *, thinking: bool = True) -> ChatOpenAI:
+    """为指定 vLLM 模型名复用本地客户端，模型名随每次请求发送。"""
+    return LocalChatModel(
+        model=model_id,
+        base_url=base_url,
+        api_key=os.environ.get("QNA_LLM_API_KEY", "local"),
+        temperature=0.2,
+        max_tokens=REPLY_MAX_TOKENS if thinking else None,
+        use_responses_api=False,
+        http_client=_http_client,
+        http_async_client=_http_async_client,
+        timeout=1200 if thinking else 30,
+        max_retries=0,
+        extra_body={"chat_template_kwargs": {"enable_thinking": thinking}},
+    )
+
+
+# 由部署配置指定默认模型。
+local_model = get_local_model(os.environ.get("QNA_LLM_MODEL", "Qwen3-14B-AWQ"))
+routing_model = get_local_model(local_model.model_name, thinking=False)
+
+
+def specialist_model_id() -> str:
+    """问答模式使用的模型名，未单独配置时与默认模型相同。"""
+    return os.environ.get("QNA_LLM_SPECIALIST_MODEL", "").strip() or local_model.model_name
+
+
+async def _short_completion(
+    system: str, content: str, max_tokens: int, *, timeout: int = 10
+) -> str | None:
+    response = await local_model.http_async_client.post(
+        f"{base_url.rstrip('/')}/chat/completions",
+        headers={"Authorization": f"Bearer {local_model.openai_api_key.get_secret_value()}"},
+        json={
+            "model": local_model.model_name,
+            "chat_template_kwargs": {"enable_thinking": False},
+            "temperature": 0,
+            "max_tokens": max_tokens,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": content},
+            ],
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    choice = response.json()["choices"][0]
+    text = (choice["message"].get("content") or "").strip()
+    return text if choice["finish_reason"] == "stop" and text else None
+
+
+async def summarize_reasoning(fragment: str, shown: tuple[str, ...]) -> NoteEdit | None:
+    """Distill a live window and check semantic novelty before publishing it."""
+    text = await _short_completion(
+        "从当前内容提取一项正在核对的具体事项，写成十到二十字的中文短语。"
+        "用普通读者看得懂的动作写法，如核对什么或对照哪两项；遇到不确定的内容，用待核实的问题表达。"
+        "省略内部用语、具体读数、结论和对写作规则的复述。"
+        "只有寒暄或没有明确事项时输出 —。",
+        fragment,
+        64,
+    )
+    if not text or text == "—" or "\n" in text:
+        return None
+    text = re.sub(
+        r"^(?:当前|本轮|这段)?(?:推理|思考)(?:片段|过程)?(?:主要)?(?:关注|考虑|聚焦)(?:的是|的是如何|的是怎样|于)?[：:，, ]*",
+        "",
+        text,
+    )
+    if not text or len(text) > 34 or re.search("推理片段|片段中|作为模型", text):
+        return None
+    if re.search(
+        r"未找到|不存在|没有找到|"
+        r"[a-z]_[a-z]|(?<![a-z])(?:true|false|null)(?![a-z])",
+        text,
+        re.I,
+    ):
+        return None
+    if re.search(r"\d", text):
+        return None
+    if shown:
+        verdict = await _short_completion(
+            "编辑实时便签。候选仅换措辞、重复疑问或笼统说还要核实：输出 0。"
+            "候选把同一个问题说得更具体（如补上对象、条件或对照项）：输出该历史便签的序号，覆盖它。"
+            "候选包含独立的依据或不同问题：输出 NEW。只输出一个编号或 NEW。",
+            json.dumps({"已有便签": dict(enumerate(shown, 1)), "候选": text}, ensure_ascii=False),
+            8,
+        )
+        if verdict == "NEW":
+            return NoteEdit(text)
+        if verdict and verdict.isascii() and verdict.isdigit() and 1 <= int(verdict) <= len(shown):
+            return NoteEdit(text, int(verdict) - 1)
+        return None
+    return NoteEdit(text)

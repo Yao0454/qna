@@ -1,0 +1,25 @@
+import type { Citation } from './types';
+
+// 为 MCP 工具登记面向用户的名称，处理过程和正文会用它替换工具名。
+export const TOOL_LABELS: Record<string, string> = {};
+
+export function reportText(text: string, citations: Citation[]) {
+  function reference(ref: string) {
+    const index = citations.findIndex(citation => citation.ref === ref);
+    return index < 0 ? undefined : `[${index + 1}](#${ref})`;
+  }
+  function references(original: string, refs: string) {
+    const links = refs.split(/[、，,\s]+/).map(reference);
+    return links.every(Boolean) ? links.join('') : original;
+  }
+  const names = Object.keys(TOOL_LABELS);
+  const labelled = names.length ? text.replace(
+    new RegExp('(?:调用\\s*)?`?\\b(' + names.join('|') + ')\\b(?:\\([^()\\n]*\\))?`?', 'g'),
+    (_, name: string) => TOOL_LABELS[name],
+  ) : text;
+  return labelled
+    .replace(/\[([a-f0-9]{8})\]\(#ref_id\)/g, references)
+    .replace(/\[([a-f0-9]{8}(?:[、，,\s]+[a-f0-9]{8})+)\](?!\()/g, references)
+    .replace(/[（(](?:(?:引用|图)[：:]?\s*)?([a-f0-9]{8}(?:[、，,\s]+[a-f0-9]{8})*)[）)]/g, references)
+    .replace(/\[([a-f0-9]{8})\](?!\()/g, references);
+}
