@@ -2,7 +2,7 @@
 .add-image:focus-visible,.image-preview:focus-visible,.image-remove:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .image-attachment { position:relative; width:fit-content; max-width:100%; }
 .image-attachment.is-draft { margin:0 4px 10px 0; }
-.image-preview { display:block; border-radius:10px; overflow:hidden; background:var(--muted-surface); }
+.image-preview { display:block; border-radius:var(--r-sm, 8px); overflow:hidden; background:var(--muted-surface); }
 .image-preview img { display:block; max-width:min(260px,55vw); max-height:160px; object-fit:contain; }
 .is-draft .image-preview img { width:64px; height:64px; object-fit:cover; }
 .image-remove { display:grid; place-items:center; position:absolute; top:-5px; right:-6px; width:23px; height:23px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--ink); }

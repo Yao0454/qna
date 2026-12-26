@@ -34,12 +34,12 @@ function ActivityRow({ step, running, stopped, citation, onEvidence }: {
   const status = failed ? '需要复查' : finished ? '已完成' : active ? '进行中'
     : stopped ? '已停止' : '未完成';
   const failure = step.summary ?? '这一步暂时未完成，可稍后重试。';
-  const statusIcon = failed ? <CircleAlert size={12} /> : finished ? <Check size={12} /> : active
+  const statusIcon = failed ? <CircleAlert size={12} /> : finished ? <Check size={12} className="run-check" /> : active
     ? <span className="run-pulse" /> : stopped ? <Square size={10} /> : null;
   const heading = <>
     <span className="run-step-name">{progressLabel(step)}</span>
     <span className="run-step-meta" data-failed={failed}>
-      <span aria-hidden="true">{statusIcon}</span><span className="sr-only">{status}</span>
+      <span className="run-status-icon" aria-hidden="true">{statusIcon}</span><span className="sr-only">{status}</span>
       {step.duration_ms != null && <time>{duration(step.duration_ms)}</time>}
       {!running && !failed && !finished && <span aria-hidden="true">{status}</span>}
     </span>
@@ -66,6 +66,24 @@ function ActivityRow({ step, running, stopped, citation, onEvidence }: {
       <div className="run-detail-body"><p>{failure}</p></div>
     </details> : <div className="run-row-label">{heading}</div>}
   </li>;
+}
+
+function StageSlot({ text }: { text: string }) {
+  const [current, setCurrent] = useState(text);
+  const [previous, setPrevious] = useState<string | null>(null);
+  if (current !== text) {
+    setPrevious(current);
+    setCurrent(text);
+  }
+  useEffect(() => {
+    if (!previous) return;
+    const timer = window.setTimeout(() => setPrevious(null), 450);
+    return () => window.clearTimeout(timer);
+  }, [previous]);
+  return <span className="run-stage-slot" title={text}>
+    {previous && <span key={previous} className="run-stage-leave" aria-hidden="true">{previous}</span>}
+    <span key={current} className={previous ? 'run-stage-enter' : 'run-stage-static'}>{current}</span>
+  </span>;
 }
 
 export default function RunActivity({ turn, running, onEvidence }: {
@@ -98,11 +116,7 @@ export default function RunActivity({ turn, running, onEvidence }: {
     .replace(/\[\d+\]\(#[^)]+\)/g, '').replace(/^[#>*\s]+/u, '').replace(/\*\*/g, '').trim();
   const header = <>
     {running && <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>}
-    {summary && <span className="run-stage-slot" title={summary}>
-      <span key={turn.progressTextId ?? 'summary'} className="run-stage-slide">
-        {summary}
-      </span>
-    </span>}
+    {summary && <StageSlot text={summary} />}
     {!running && thinkingMs > 0 && <span className="run-meta">分析 {duration(thinkingMs)}</span>}
     {running && current?.kind === 'thinking' && <time className="run-meta">{duration(elapsedMs)}</time>}
     {!running && count > 0 && <span className="run-meta">{count} 个步骤</span>}

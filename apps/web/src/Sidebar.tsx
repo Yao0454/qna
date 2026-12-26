@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight, ChevronRight, CirclePlus, Ellipsis, HardDrive,
-  MessageCircleQuestion, MessageSquare, PanelLeftClose, Pencil, Search, Trash2, X,
+  MessageCircleQuestion, MessageSquare, PanelLeftClose, Pencil, Search, Settings2, Trash2, X,
 } from 'lucide-react';
 import type { Session } from './types';
 import './sidebar.css';
@@ -16,6 +16,8 @@ interface SidebarProps {
   onDelete: (id: string) => void;
   onClose: () => void;
   autoSearch?: boolean;
+  storageError?: boolean;
+  onOpenSettings?: () => void;
 }
 
 type MenuView = 'actions' | 'search' | 'rename' | 'delete';
@@ -36,7 +38,7 @@ function findSessions(sessions: Session[], query: string): SearchMatch[] {
   return matches;
 }
 
-export default function Sidebar({ open, sessions, active, onNew, onSelect, onRename, onDelete, onClose, autoSearch = false }: SidebarProps) {
+export default function Sidebar({ open, sessions, active, onNew, onSelect, onRename, onDelete, onClose, autoSearch = false, storageError = false, onOpenSettings }: SidebarProps) {
   const [view, setView] = useState<MenuView | null>(null);
   const [query, setQuery] = useState('');
   const [subjectId, setSubjectId] = useState<string | null>(null);
@@ -122,9 +124,11 @@ export default function Sidebar({ open, sessions, active, onNew, onSelect, onRen
           onClick={event => openActions(session, event.currentTarget)}><Ellipsis size={16} /></button>
       </div>)}
     </nav>
-    <footer className="ws-local"><span className="ws-drive"><HardDrive size={17} aria-hidden="true" /></span>
-      <div><strong>本地工作区</strong><small>对话保存在本机</small></div>
-    </footer>
+    <button type="button" className="ws-local" data-error={storageError || undefined} onClick={() => onOpenSettings?.()} title="打开设置">
+      <span className="ws-drive"><HardDrive size={17} aria-hidden="true" /></span>
+      <div><strong>{storageError ? '本地存储异常' : '本地工作区'}</strong><small>{storageError ? '无法写入本机，请检查存储空间' : `${sessions.length} 个对话已保存在本机`}</small></div>
+      <Settings2 size={14} className="ws-local-gear" aria-hidden="true" />
+    </button>
 
     <dialog className={`ws-dialog ${view === 'search' ? 'ws-search-dialog' : ''}`} ref={dialog}
       aria-labelledby="ws-dialog-title"
