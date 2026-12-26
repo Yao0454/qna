@@ -68,6 +68,8 @@ ROUTINE = re.compile(
     r'|"GET /(?:health|v1/tasks/\S+) HTTP/1\.1" 200'
     r"|Avg prompt throughput: 0\.0 tokens/s, Avg generation throughput: 0\.0 tokens/s, Running: 0"
 )
+# *   没有时间开头的行不是 write 写的，无法排序，跳过。
+STAMPED = re.compile(r"\d{4}-\d\d-\d\dT\S+ ")
 ERROR = re.compile(r'\b(?:ERROR|CRITICAL|FATAL|Traceback|[A-Z]\w*Error:)|HTTP/1\.1" 5\d\d')
 WARNING = re.compile(r'\b(?:WARNING|WARN)\b|HTTP/1\.1" 4\d\d')
 
@@ -162,7 +164,7 @@ def banner(screen: Screen, state: dict[str, bool], show_all: bool) -> None:
         title = screen.paint(name.ljust(WIDTH), color, bold=True)
         info.append(f"{dot} {title}{address.ljust(17)}{label}{'' if state[name] else '（未就绪）'}")
     hint = "显示全部日志" if show_all else "已隐藏例行请求，加 --all 显示全部"
-    info += ["", screen.paint(f"Ctrl+C 只退出日志，不停止服务。{hint}", 245)]
+    info += ["", screen.paint("Ctrl+C 只退出日志，不停止服务", 245), screen.paint(hint, 245)]
 
     art_width = max(map(len, LOGO))
     print()
@@ -209,7 +211,7 @@ class Tail:
         except FileNotFoundError:
             pass
         *lines, self.rest = (self.rest + data.decode("utf-8", "replace")).split("\n")
-        return [self._parse(line) for line in lines if " " in line]
+        return [self._parse(line) for line in lines if STAMPED.match(line)]
 
     def _parse(self, line: str) -> tuple[str, str, str]:
         stamp, text = line.split(" ", 1)
