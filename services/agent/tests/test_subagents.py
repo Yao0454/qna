@@ -199,7 +199,7 @@ def test_topics_come_from_indexed_documents_and_failures_are_harmless():
         lister = StructuredTool(
             name="list_documents", description="列表", args_schema={}, coroutine=coroutine
         )
-        return await create_reply_tool([lister]).ainvoke({"reason": reason})
+        return await create_reply_tool([lister]).coroutine(reason, runtime=None)
 
     assert "校园卡管理办法.pdf" in asyncio.run(reply(forward, "out_of_scope"))
     assert asyncio.run(reply(broken, "out_of_scope")) == GUIDANCE["out_of_scope"]
