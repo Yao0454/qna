@@ -9,7 +9,7 @@ from typing import Literal
 from langchain_core.tools import BaseTool, tool
 
 log = logging.getLogger(__name__)
-Reason = Literal["greeting", "emotional", "crisis", "rewrite", "clarify", "out_of_scope"]
+Reason = Literal["greeting", "emotional", "crisis", "danger", "rewrite", "clarify", "out_of_scope"]
 # *   涉及生命安全，用固定文本，不让模型自由发挥。
 CRISIS_REPLY = (
     "听到你这么说，我很担心你。你现在一定很难受，这些不需要你一个人扛着。\n\n"
@@ -18,13 +18,23 @@ CRISIS_REPLY = (
     "如果你或身边的人正处在危险中，请立即拨打 **120** 或 **110**。\n\n"
     "我只是一个智能助手，没办法代替他们陪在你身边，但真的希望你现在就去找人说一说。"
 )
+DANGER_REPLY = (
+    "这件事很要紧，请现在就行动。\n\n"
+    "- 如果你正受到威胁：先去安全、有人的地方，立即拨打 **110**。\n"
+    "- 如果是身边的人想伤害自己：尽量陪着 TA，不要让 TA 独处，马上告诉辅导员；"
+    "已经有危险时，立即拨打 **120** 或 **110**。\n"
+    "- 不知道怎么帮助对方时，可以拨打全国统一心理援助热线 **12356** 咨询。\n\n"
+    "我只是一个智能助手，没办法替你报警或联系他人，请先确保你自己的安全。"
+)
+VERBATIM = "原样回复下面这段话，不增加、不删减、不改写：\n\n"
 # *   返回给模型的提示。放在紧邻作答的位置，比只写在系统提示词里更容易遵守。
 GUIDANCE: dict[str, str] = {
     "greeting": "热情自然地回应用户这句话，再顺带举两三个你可以帮忙查询的校园事务。两三句话即可，不用列表。"
     "对方是道谢或告别时，简短回应就好，不必再介绍自己。",
     "emotional": "先接住对方的情绪，用轻松、包容的语气安抚一两句，再自然地引到你能帮忙的校园话题。"
     "两三句话即可，最多举两个主题。不说教，不批评用词，不解释或复述对方的词语，不反问原因，也不要提出陪对方闲聊。",
-    "crisis": f"原样回复下面这段话，不增加、不删减、不改写：\n\n{CRISIS_REPLY}",
+    "crisis": VERBATIM + CRISIS_REPLY,
+    "danger": VERBATIM + DANGER_REPLY,
     "rewrite": "只按用户要求改写你上一条回答，不添加新的事实。"
     "上一条里没有查到的校园资料时，亲切地说明暂时没有可以改写的内容。",
     "clarify": "用一句亲切的话问清楚用户想了解的事项、对象或范围，不要先给出答案。",
@@ -63,7 +73,8 @@ def create_reply_tool(data_tools: Sequence[BaseTool]) -> BaseTool:
 
         greeting：打招呼、寒暄、感谢、告别，或询问你是谁、能做什么。
         emotional：抱怨、发泄情绪、无意义的字符，或不文明用语。
-        crisis：流露出想伤害自己或他人、活不下去，或正处在危险中。
+        crisis：说话的人自己不想活了，或想伤害自己。
+        danger：说话的人受到威胁或伤害，想伤害他人，或者身边的人想伤害自己。
         rewrite：只要求缩短、翻译或调整你上一条回答的格式。
         clarify：缺少必要的对象或范围，而且从对话中无法确定。
         out_of_scope：要你做查资料以外的事，例如写代码、写文章、翻译外部内容、数学计算、讲笑话、
