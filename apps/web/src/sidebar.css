@@ -1,12 +1,12 @@
 .workspace-sidebar {
-  --ws-panel: light-dark(#eeede8, #23231f);
-  --ws-hover: light-dark(#e5e3dc, #34332e);
-  --ws-active: light-dark(#dfddd4, #3d3a33);
-  --ws-muted: light-dark(#706d63, #ada99c);
-  --ws-ink: light-dark(#302e27, #eeeae0);
-  --ws-accent: light-dark(#a94f38, #e69a79);
-  --ws-line: light-dark(#dad7ce, #413e37);
-  --ws-surface: light-dark(#fbfaf7, #2a2925);
+  --ws-panel: var(--sidebar-bg);
+  --ws-hover: var(--panel-hover);
+  --ws-active: var(--evidence-badge-bg);
+  --ws-muted: var(--text-secondary);
+  --ws-ink: var(--text-main);
+  --ws-accent: var(--accent-teal);
+  --ws-line: var(--panel-border);
+  --ws-surface: var(--panel-bg);
   box-sizing: border-box;
   width: var(--sidebar-width, 252px);
   flex: 0 0 auto;
@@ -30,7 +30,7 @@
 }
 .ws-brand-symbol {
   width: 26px; height: 26px; display: grid; place-items: center; flex: none;
-  background: var(--ws-accent); color: var(--ws-surface); border-radius: var(--r-sm, 8px);
+  background: var(--btn-primary); color: var(--on-primary); border-radius: var(--r-sm, 8px);
 }
 .ws-collapse { margin-inline-start: auto; }
 .ws-icon {
@@ -70,10 +70,10 @@
 .ws-dialog {
   margin: auto; border: 1px solid var(--ws-line); border-radius: var(--r-lg, 16px); padding: 0;
   width: min(390px, calc(100vw - 32px)); max-height: min(560px, calc(100dvh - 40px));
-  background: var(--ws-surface); color: var(--ws-ink); box-shadow: 0 18px 70px #2119112b;
+  background: var(--ws-surface); color: var(--ws-ink); box-shadow: 0 18px 70px rgba(11,17,14,.18);
 }
 .ws-dialog:not([open]) { display: none; }
-.ws-dialog::backdrop { background: #211e1947; }
+.ws-dialog::backdrop { background: rgba(11,17,14,.45); }
 .ws-search-dialog { width: min(520px, calc(100vw - 32px)); }
 .ws-dialog-content { padding: 18px; }
 .ws-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
@@ -99,7 +99,7 @@
 .ws-textfield { display: block; width: 100%; padding: 8px 10px; }
 .ws-form-actions { display: flex; justify-content: end; gap: 8px; margin-top: 20px; }
 .ws-form-actions > button { border-radius: 8px; padding: 6px 13px; background: var(--ws-hover); }
-.ws-form-actions .ws-primary { background: var(--ws-ink); color: var(--ws-surface); }
+.ws-form-actions .ws-primary { background: var(--btn-primary); color: var(--on-primary); }
 .ws-form-actions .ws-primary:disabled { opacity: .45; }
 .ws-form-actions .ws-danger { background: light-dark(#b42318, #e06555); color: light-dark(#ffffff, #211210); }
 .ws-delete-detail { overflow-wrap: anywhere; }
@@ -108,7 +108,7 @@
   .workspace-sidebar {
     position: fixed; z-index: 4; inset: 0 auto 0 0; width: min(85vw, 282px);
     padding-bottom: max(12px, env(safe-area-inset-bottom));
-    box-shadow: 6px 0 30px #221c1326;
+    box-shadow: 6px 0 30px rgba(0,0,0,.28);
   }
   .ws-session, .ws-link, .ws-action-item { min-height: 42px; }
   .ws-more { opacity: 1; width: 38px; height: 38px; }

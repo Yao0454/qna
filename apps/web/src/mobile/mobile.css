@@ -1,7 +1,7 @@
 /* 手机端（Gemini Mobile 布局参考，QnA 暖色纸感与 cinetic 前快后慢曲线） */
 :root {
-  --m-sheet-bg: light-dark(#eeede9, #1c1b18);
-  --m-glow: radial-gradient(ellipse 95% 34% at 50% 100%, light-dark(rgba(236, 183, 146, .34), rgba(169, 79, 56, .15)), transparent 72%);
+  --m-sheet-bg: var(--app-bg);
+  --m-glow: radial-gradient(ellipse 95% 34% at 50% 100%, light-dark(rgba(29, 154, 120, .11), rgba(16, 185, 129, .10)), transparent 72%);
 }
 
 /* 通用底部上滑 Sheet（常驻挂载，CSS transition 驱动开合，避免卸载掉帧） */
@@ -15,7 +15,7 @@
 .m-sheet-scrim {
   position: absolute;
   inset: 0;
-  background: #201b1559;
+  background: rgba(11,17,14,.42);
   opacity: 0;
   transition: opacity var(--panel-close-dur) ease-out;
 }
@@ -39,7 +39,7 @@
   transform: translateY(104%);
   visibility: hidden;
   transition: transform var(--panel-close-dur) var(--ease-panel), visibility 0s var(--panel-close-dur);
-  box-shadow: 0 -12px 44px rgba(30, 22, 14, .14);
+  box-shadow: 0 -12px 44px rgba(0, 50, 34, .18);
 }
 .m-sheet-layer[data-open="true"] .m-sheet {
   transform: translateY(0);
@@ -72,7 +72,7 @@
   border-radius: 22px;
   padding: 6px;
   margin-bottom: 14px;
-  box-shadow: 0 1px 3px rgba(30, 22, 14, .04);
+  box-shadow: 0 1px 3px rgba(0, 60, 40, .05);
 }
 .m-profile-row {
   width: 100%;
@@ -177,7 +177,7 @@
 /* 手机侧边抽屉（参考 Gemini 图 2） */
 .history-drawer > .workspace-sidebar.is-mobile-drawer {
   width: 100%;
-  background: light-dark(#f5f4f0, #23221f);
+  background: var(--sidebar-bg);
   border-right: 0;
   padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
 }
@@ -263,13 +263,13 @@
   border-radius: 999px;
   border: 0;
   background: var(--accent);
-  color: light-dark(#fff, #2b1d16);
+  color: var(--on-primary);
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 15px;
   font-weight: 600;
-  box-shadow: 0 4px 14px light-dark(rgba(169, 79, 56, .24), rgba(0, 0, 0, .3));
+  box-shadow: 0 4px 14px light-dark(rgba(0, 104, 71, .24), rgba(0, 0, 0, .3));
 }
 .m-drawer-footer-left { display: flex; align-items: center; gap: 10px; }
 .m-theme-icon-btn {
@@ -296,7 +296,14 @@
     gap: 8px;
     height: calc(64px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) 16px 0;
+    background: var(--nav-bg);
+    color: var(--nav-text);
+    box-shadow: inset 0 -1px 0 var(--nav-border-bottom);
   }
+  .m-topbar .m-mode-btn strong { color: var(--nav-text); }
+  .m-topbar .m-mode-btn span, .m-topbar .m-mode-btn svg { color: var(--nav-text-active); }
+  .m-topbar .m-circle-btn { background: var(--input-bg); border-color: var(--input-border); color: var(--nav-text); }
+  .m-topbar .m-avatar-btn { background: var(--evidence-badge-bg); border-color: var(--evidence-badge-border); color: var(--evidence-badge-text); }
   .m-circle-btn {
     width: 42px;
     height: 42px;
@@ -352,9 +359,9 @@
   .composer.m-composer {
     border-radius: 30px;
     padding: 7px 9px;
-    border: 1px solid light-dark(#ddd6ca, #4c4a41);
+    border: 1px solid var(--input-border);
     background: var(--surface);
-    box-shadow: 0 6px 24px light-dark(rgba(50, 37, 21, .07), rgba(0, 0, 0, .28));
+    box-shadow: 0 6px 24px light-dark(rgba(0, 104, 71, .08), rgba(0, 0, 0, .28));
   }
   .m-composer .image-attachment { margin: 4px 4px 8px; }
   .m-composer-row { display: flex; align-items: center; gap: 5px; }
@@ -407,7 +414,7 @@
     padding: 7px 13px;
     border-radius: 999px;
     border: 1px solid var(--border);
-    background: light-dark(rgba(255, 254, 251, .86), rgba(48, 47, 43, .86));
+    background: light-dark(rgba(255, 255, 255, .9), rgba(22, 36, 30, .92));
     color: var(--ink);
     font-size: 12px;
   }
