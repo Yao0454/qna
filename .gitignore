@@ -6,6 +6,10 @@
 *.sqlite3
 *.db
 
+# 上传的资料不入库。默认放在 data/documents/，这里防止误放到其他目录
+*.[pP][dD][fF]
+*.[dD][oO][cC][xX]
+
 # Python
 __pycache__/
 *.pyc
