@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { ImageIcon, X } from 'lucide-react';
+import { ImageIcon, Plus, X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from './ui/dialog';
 import { imageAccept, readImage } from '../images';
 import type { Turn } from '../types';
 import '../images.css';
 
-export function AddImage({ onSelect, disabled }: { onSelect: (file: File) => void; disabled: boolean }) {
+export function AddImage({ onSelect, disabled, variant = 'image' }: { onSelect: (file: File) => void; disabled: boolean; variant?: 'image' | 'plus' }) {
   const picker = useRef<HTMLInputElement>(null);
   return <>
-    <button type="button" className="icon-button add-image" onClick={() => picker.current?.click()}
-      disabled={disabled} aria-label="添加图片" title="添加图片"><ImageIcon size={19} /></button>
+    <button type="button" className={`icon-button add-image${variant === 'plus' ? ' add-image-plus' : ''}`} onClick={() => picker.current?.click()}
+      disabled={disabled} aria-label="添加图片" title="添加图片">{variant === 'plus' ? <Plus size={22} /> : <ImageIcon size={19} />}</button>
     <input ref={picker} type="file" accept={imageAccept} hidden onChange={event => {
       const file = event.currentTarget.files?.[0];
       event.currentTarget.value = '';
