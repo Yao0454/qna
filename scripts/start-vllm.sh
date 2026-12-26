@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# 用 Docker 启动两个 vLLM：对话模型和 embedding 模型。容器在后台运行。
+#   停止：sudo docker stop qna-chat qna-embed
+#   日志：sudo docker logs -f qna-chat
+# 改过配置后先删除旧容器再运行：sudo docker rm -f qna-chat qna-embed
+set -euo pipefail
+. "$(dirname "$0")/env.sh"
+docker=(docker); docker info >/dev/null 2>&1 || docker=(sudo docker)
+
+# 用法：serve 容器名 端口 模型目录 模型名 vLLM 参数...
+serve() {
+  local name=$1 port=$2 path=$3 model=$4; shift 4
+  if "${docker[@]}" container inspect "$name" >/dev/null 2>&1; then
+    "${docker[@]}" start "$name" >/dev/null
+  else
+    [ -f "$path/config.json" ] || { echo "找不到模型：$path" >&2; exit 1; }
+    "${docker[@]}" run -d --name "$name" --device nvidia.com/gpu=all --ipc=host \
+      -p "127.0.0.1:$port:8000" -v "$path:/model:ro" \
+      -e HF_HUB_OFFLINE=1 -e VLLM_NO_USAGE_STATS=1 -e VLLM_DO_NOT_TRACK=1 \
+      "$QNA_VLLM_IMAGE" --model /model --served-model-name "$model" "$@" >/dev/null
+  fi
+  echo "等待 $name 就绪（首次启动要几分钟）..."
+  until curl -sf -o /dev/null "http://127.0.0.1:$port/health"; do
+    if [ "$("${docker[@]}" inspect -f '{{.State.Running}}' "$name")" != true ]; then
+      "${docker[@]}" logs --tail 40 "$name" >&2; echo "$name 启动失败" >&2; exit 1
+    fi
+    sleep 3
+  done
+  echo "$name 已就绪：http://127.0.0.1:$port/v1  模型名 $model"
+}
+
+# 两个模型共用一张 24G 显卡，依次启动，剩余显存留给 MinerU。
+# 上下文长度要大于后端单次回复上限（40960）。
+serve qna-chat "$QNA_CHAT_PORT" "$QNA_LLM_PATH" "$QNA_LLM_MODEL" \
+  --max-model-len "${QNA_CHAT_CONTEXT:-65536}" --gpu-memory-utilization "${QNA_CHAT_GPU:-0.74}" --max-num-seqs 4 \
+  --language-model-only --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder
+serve qna-embed "$QNA_EMBED_PORT" "$QNA_EMBED_PATH" "$QNA_EMBED_MODEL" \
+  --runner pooling --max-model-len 4096 --gpu-memory-utilization "${QNA_EMBED_GPU:-0.12}" --max-num-seqs 16

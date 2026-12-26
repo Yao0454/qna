@@ -1,0 +1,32 @@
+# 各启动脚本共用的配置，由脚本 source，不单独运行。
+# 要改默认值，在仓库根目录新建 .env（不入库），写成 变量=值。
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+set -a
+[ -f "$ROOT/.env" ] && . "$ROOT/.env"
+
+# 端口。所有服务只监听 127.0.0.1。
+QNA_WEB_PORT="${QNA_WEB_PORT:-5173}"
+QNA_AGENT_PORT="${QNA_AGENT_PORT:-28766}"
+QNA_CHAT_PORT="${QNA_CHAT_PORT:-8000}"
+QNA_EMBED_PORT="${QNA_EMBED_PORT:-8001}"
+QNA_MINERU_PORT="${QNA_MINERU_PORT:-8002}"
+QNA_QDRANT_PORT="${QNA_QDRANT_PORT:-6333}"
+
+# 模型目录和对外的模型名。
+QNA_LLM_MODEL="${QNA_LLM_MODEL:-Qwen3.5-9B}"
+QNA_LLM_PATH="${QNA_LLM_PATH:-$HOME/models/Qwen3.5-9B-FP8-dynamic}"
+QNA_LLM_BASE_URL="${QNA_LLM_BASE_URL:-http://127.0.0.1:$QNA_CHAT_PORT/v1}"
+QNA_EMBED_MODEL="${QNA_EMBED_MODEL:-Qwen3-Embedding-0.6B}"
+QNA_EMBED_PATH="${QNA_EMBED_PATH:-$HOME/models/Qwen3-Embedding-0.6B}"
+
+# 程序位置。
+QNA_VLLM_IMAGE="${QNA_VLLM_IMAGE:-vllm/vllm-openai:v0.34.0-x86_64-zstd}"
+QNA_QDRANT_BIN="${QNA_QDRANT_BIN:-$HOME/opt/qdrant/qdrant}"
+QNA_MINERU_BIN="${QNA_MINERU_BIN:-$HOME/opt/mineru/.venv/bin/mineru-kit}"
+set +a
+
+# 非交互 shell 里可能找不到 uv 和新版 Node，这里补上常见位置。
+export PATH="$HOME/.local/bin:$PATH"
+for d in "$HOME"/opt/node-v2[2-9]*/bin; do [ -x "$d/node" ] && export PATH="$d:$PATH"; done
+# 本机服务之间不走代理。
+export no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost

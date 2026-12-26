@@ -37,6 +37,26 @@ pnpm dev
 
 桌面版在 `apps/web` 下执行 `pnpm tauri dev` 或 `pnpm tauri build`，需要 Rust 和[平台依赖](https://v2.tauri.app/start/prerequisites/)。
 
+## 用脚本部署
+
+`scripts/` 里每个脚本启动一个服务。除 vLLM 用 Docker 外，其他都直接在本机前台运行，可以各开一个 tmux 窗口。所有端口只监听 `127.0.0.1`。
+
+| 脚本 | 服务 | 地址 |
+|---|---|---|
+| `start-vllm.sh` | 对话模型 Qwen3.5-9B（FP8）、向量模型 Qwen3-Embedding-0.6B | `:8000/v1`、`:8001/v1` |
+| `start-mineru.sh` | MinerU 文档解析 | `:8002/docs` |
+| `start-qdrant.sh` | Qdrant 向量库 | `:6333/dashboard` |
+| `start-backend.sh` | 智能体后端 | `:28766` |
+| `start-frontend.sh` | 前端 | `:5173` |
+
+端口、模型目录、镜像版本等默认值在 `scripts/env.sh`，在根目录 `.env` 里覆盖。先启动 vLLM 再启动 MinerU，两者共用显存。
+
+服务在远程机器上时，用 SSH 转发端口后打开 http://127.0.0.1:5173 ：
+
+```bash
+ssh -N -L 5173:127.0.0.1:5173 -p <端口> <用户>@<服务器>
+```
+
 ## 配置
 
 | 环境变量 | 默认值 | 说明 |
