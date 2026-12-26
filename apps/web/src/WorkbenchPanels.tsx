@@ -21,10 +21,13 @@ function CiteRef({ cite, label, onOpen }: { cite: Citation; label: React.ReactNo
     const rect = btn.getBoundingClientRect();
     const w = card.offsetWidth;
     const h = card.offsetHeight;
+    // 以所在的滚动区域为界：打开证据面板后，对话区比窗口窄
+    const area = btn.closest('.markdown-table, .chat-scroll')?.getBoundingClientRect();
+    const center = rect.left + rect.width / 2;
     delete card.dataset.shift;
     delete card.dataset.below;
-    if (rect.left + rect.width / 2 - w / 2 < 12) card.dataset.shift = 'start';
-    else if (rect.right + rect.width / 2 + w / 2 > window.innerWidth - 12) card.dataset.shift = 'end';
+    if (center - w / 2 < (area?.left ?? 0) + 12) card.dataset.shift = 'start';
+    else if (center + w / 2 > (area?.right ?? window.innerWidth) - 24) card.dataset.shift = 'end';
     if (rect.top < h + 14) card.dataset.below = 'true';
   }
   return <span className="cite-wrap">

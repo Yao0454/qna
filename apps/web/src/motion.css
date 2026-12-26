@@ -21,8 +21,12 @@
   .starters button { animation: starter-in .7s var(--ease-out) both; }
   .starters button:nth-child(2) { animation-delay: .09s; }
 
-  .cite-card { display: grid; gap: 2px; visibility: hidden; opacity: 0; translate: 0 4px; pointer-events: none; transition: opacity .32s, translate .38s var(--ease-out), visibility 0s .38s; }
-  .cite-wrap:hover .cite-card, .cite-wrap:focus-within .cite-card { visibility: visible; opacity: 1; translate: 0 0; pointer-events: auto; transition-delay: 0s; }
+  /* 隐藏时必须是 display: none，否则看不见的卡片也会把对话区撑出横向滚动条 */
+  .cite-card { opacity: 0; translate: 0 4px; pointer-events: none; transition: opacity .32s, translate .38s var(--ease-out), display .38s allow-discrete; }
+  .cite-wrap:hover .cite-card, .cite-wrap:focus-within .cite-card { opacity: 1; translate: 0 0; pointer-events: auto; }
+  @starting-style {
+    .cite-wrap:hover .cite-card, .cite-wrap:focus-within .cite-card { opacity: 0; translate: 0 4px; }
+  }
   @keyframes menu-pop { from { opacity: 0; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
 
   .theme-icon-in { animation: theme-orbit-in 1150ms cubic-bezier(.22,.85,.28,1) both; }
