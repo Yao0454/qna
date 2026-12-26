@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { MessageCircleQuestion } from 'lucide-react';
 import spriteUrl from '../assets/cinetic-ink-splash.webp';
+import './mark-motion.css';
 
 // Math and keyframes adapted from Cinetic's Python example `examples/jump/spring.py`
 // (MIT, Leonxlnx/cinetic). `arcValue` is the cubic Hermite keyframe interpolator
@@ -59,7 +61,78 @@ const CY = CANVAS_H / 2;
 const GROUND_Y = CY + 21;
 const PUDDLE_Y = CY + 30;
 
-export default function InkJumpMark() {
+// Each visit and each click plays a motion different from the one before it.
+// Presets with CSS-only motion come from the Cinetic effects toolbox:
+// slice = Moving bands, focus = Focus, stamp = Passing images, ripple = Light on contact.
+const MOTIONS = ['ink', 'slice', 'focus', 'stamp', 'ripple', 'tiles', 'spin', 'drop', 'split'] as const;
+type MarkMotion = typeof MOTIONS[number];
+type CssMotion = Exclude<MarkMotion, 'ink'>;
+const MOTION_KEY = 'qna-mark-motion';
+const BANDS = 5;
+const TILE_ROWS = 4;
+const TILE_COLS = 4;
+
+function lastMotion(): MarkMotion | null {
+  try {
+    const value = localStorage.getItem(MOTION_KEY);
+    return (MOTIONS as readonly string[]).includes(value ?? '') ? value as MarkMotion : null;
+  } catch {
+    return null;
+  }
+}
+
+function pickMotion(exclude: MarkMotion | null): MarkMotion {
+  const pool = MOTIONS.filter(motion => motion !== exclude);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function cssPreset(motion: CssMotion) {
+  const icon = <MessageCircleQuestion size={38} strokeWidth={2.4} />;
+  if (motion === 'slice') {
+    return Array.from({ length: BANDS }, (_, i) => <span key={i} className="mark-band"
+      style={{ '--i': i, '--d': i % 2 ? -1 : 1 } as CSSProperties}>{icon}</span>);
+  }
+  if (motion === 'tiles') {
+    return Array.from({ length: TILE_ROWS * TILE_COLS }, (_, n) => {
+      const r = Math.floor(n / TILE_COLS);
+      const c = n % TILE_COLS;
+      return <span key={n} className="mark-tile" style={{ '--r': r, '--c': c } as CSSProperties}>{icon}</span>;
+    });
+  }
+  if (motion === 'split') {
+    return <>
+      <span className="mark-half mark-left" style={{ '--d': -1 } as CSSProperties}>{icon}</span>
+      <span className="mark-half mark-right" style={{ '--d': 1 } as CSSProperties}>{icon}</span>
+    </>;
+  }
+  if (motion === 'stamp') {
+    return <>
+      {[0, 1, 2].map(i => <span key={i} className="mark-ghost" style={{ '--i': i } as CSSProperties}>{icon}</span>)}
+      <span className="mark-main">{icon}</span>
+    </>;
+  }
+  if (motion === 'ripple') {
+    return <>
+      <span className="mark-ring" />
+      <span className="mark-ring mark-ring-2" />
+      <span className="mark-main">{icon}</span>
+    </>;
+  }
+  if (motion === 'drop') {
+    return <>
+      <span className="mark-shadow" />
+      <span className="mark-main">{icon}</span>
+    </>;
+  }
+  return <span className="mark-main">{icon}</span>;
+}
+
+export default function InkJumpMark({ replayKey }: { replayKey?: number }) {
+  const [play, setPlay] = useState<{ motion: MarkMotion; nonce: number }>(() => {
+    const last = lastMotion();
+    // First visit always opens with the ink splash; later visits draw from the rest.
+    return { motion: last === null ? 'ink' : pickMotion(last), nonce: 0 };
+  });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const iconRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -196,15 +269,39 @@ export default function InkJumpMark() {
     const img = new Image();
     img.src = spriteUrl;
     imageRef.current = img;
-    start();
-    return () => cancelAnimationFrame(rafRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <button ref={buttonRef} type="button" className="ink-mark" title="重播墨水动画" aria-label="品牌图标：重播墨水飞溅动画" onClick={start}>
-    <canvas ref={canvasRef} className="ink-mark-canvas" style={{ width: CANVAS_W, height: CANVAS_H }} aria-hidden="true" />
-    <span ref={iconRef} className="ink-mark-bounce" aria-hidden="true">
-      <MessageCircleQuestion size={38} strokeWidth={2.4} />
-    </span>
+  useEffect(() => {
+    try { localStorage.setItem(MOTION_KEY, play.motion); } catch { /* 存储失败时不影响动画 */ }
+    if (play.motion === 'ink') {
+      start();
+    } else if (buttonRef.current) {
+      delete buttonRef.current.dataset.animating;
+    }
+    return () => cancelAnimationFrame(rafRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play]);
+
+  function replay() {
+    setPlay(prev => ({ motion: pickMotion(prev.motion), nonce: prev.nonce + 1 }));
+  }
+
+  const seenReplayKey = useRef(replayKey);
+  useEffect(() => {
+    if (seenReplayKey.current === replayKey) return;
+    seenReplayKey.current = replayKey;
+    replay();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replayKey]);
+
+  return <button ref={buttonRef} type="button" className="ink-mark" title="换一种动画" aria-label="品牌图标：点击播放动画" onClick={replay}>
+    {play.motion === 'ink' ? <>
+      <canvas ref={canvasRef} className="ink-mark-canvas" style={{ width: CANVAS_W, height: CANVAS_H }} aria-hidden="true" />
+      <span ref={iconRef} className="ink-mark-bounce" aria-hidden="true">
+        <MessageCircleQuestion size={38} strokeWidth={2.4} />
+      </span>
+    </> : <span key={play.nonce} className={`mark-fx mark-${play.motion}`} aria-hidden="true">
+      {cssPreset(play.motion)}
+    </span>}
   </button>;
 }

@@ -404,7 +404,7 @@ function App() {
           onVote={vote => patch(session.id, t.id, { vote })} />
           {t.pending && t.routeOffer && t.runId && <RouteCard offer={t.routeOffer}
             decide={choice => decideRoute(t.runId!, choice)} />}</div>)}</section>
-      </div> : <div key="welcome" className="welcome chat-width route-content"><InkJumpMark /><h1>{greeting}</h1></div>}
+      </div> : <div key="welcome" className="welcome chat-width route-content"><InkJumpMark replayKey={greetingSeed} /><h1>{greeting}</h1></div>}
       <div className="composer-dock"><div className="composer-area chat-width">
         {session && showJumpBottom && <button type="button" className="jump-to-bottom" aria-label="回到底部" title="回到底部" onClick={jumpToBottom}><ArrowDown size={16} /></button>}
         <form className="composer" onSubmit={e => { e.preventDefault(); send(); }}>
