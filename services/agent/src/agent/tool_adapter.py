@@ -77,6 +77,10 @@ def convert_result(result: CallToolResult) -> tuple[str, dict[str, Any]]:
     content = "\n".join(parts)
     if result.isError:
         raise ToolException(content or "MCP 工具执行失败")
+    source = (result.structuredContent or {}).get("source")
+    if isinstance(source, dict) and source.get("ref_id"):
+        # *   小模型在长对话里容易漏写引用，把写法放在结果旁边。
+        content += f"\n\n用到这条结果的句子，句末写引用标记 [序号](#{source['ref_id']})。"
     return content, {"structured_content": result.structuredContent}
 
 
@@ -94,6 +98,8 @@ def adapt_tool(session: ClientSession, remote: Tool) -> StructuredTool:
         coroutine=forward,
         response_format="content_and_artifact",
         handle_tool_error=True,
+        # *   只读声明决定以前各轮的结果能否在发给模型前隐去。
+        metadata={"readOnlyHint": bool(remote.annotations and remote.annotations.readOnlyHint)},
     )
 
 

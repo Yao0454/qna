@@ -27,6 +27,7 @@ from langchain.agents.middleware import (
 from langchain.agents.middleware.summarization import ContextSize, TriggerClause
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import BaseTool
 from openai import APIConnectionError, APIStatusError
 
 from .backend import backend
@@ -39,6 +40,7 @@ SUMMARY_INSTRUCTIONS = (
     "准确保留必要的数值、单位、数据来源、ref_id 及工具报错，标明缺失的依据。"
     "保留不同对象之间的归属关系，仅总结已有事实。历史引用须回到原始工具结果核实。"
 )
+CITATION_LINK = re.compile(r"\s*\[[^\]\n]*\]\(#[0-9a-f]{8}\)")
 REFERENCE = re.compile(r"(?<![0-9a-zA-Z])[0-9a-f]{8}(?![0-9a-zA-Z])")
 
 
@@ -212,6 +214,56 @@ class ToolResultCacheMiddleware(AgentMiddleware):
         return cached if cached is not None else await handler(request)
 
 
+class CurrentTurnEvidenceMiddleware(AgentMiddleware):
+    """发给模型前隐去以前各轮的只读查询结果和引用编号，图状态保持不变。
+
+    知识库可能已经更新，旧编号在本轮也没有对应的证据卡片，需要时由模型重新查询。
+    会改变状态的工具结果保留，后续追问要用到其中的任务编号。
+    """
+
+    OMITTED = "以前的查询结果已省略。需要这些内容时重新查询。"
+
+    def current_messages(self, request: ModelRequest) -> list:
+        messages = list(request.messages)
+        start = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=0)
+        read_only = {
+            tool.name
+            for tool in request.tools
+            if isinstance(tool, BaseTool) and (tool.metadata or {}).get("readOnlyHint")
+        }
+        for index, message in enumerate(messages[:start]):
+            if isinstance(message, ToolMessage) and message.name in read_only:
+                messages[index] = message.model_copy(
+                    update={"content": self.OMITTED, "artifact": None}
+                )
+            elif isinstance(message, AIMessage) and isinstance(message.content, str):
+                messages[index] = message.model_copy(
+                    update={"content": CITATION_LINK.sub("", message.content)}
+                )
+        return messages
+
+    def wrap_model_call(self, request, handler):
+        return handler(request.override(messages=self.current_messages(request)))
+
+    async def awrap_model_call(self, request, handler):
+        return await handler(request.override(messages=self.current_messages(request)))
+
+
+class LookupFirstMiddleware(AgentMiddleware):
+    """问答模式每轮的第一步必须调用工具，避免模型照着自己以前的回答作答。"""
+
+    def first_step(self, request: ModelRequest) -> ModelRequest:
+        if request.tools and isinstance(request.messages[-1], HumanMessage):
+            return request.override(tool_choice="any")
+        return request
+
+    def wrap_model_call(self, request, handler):
+        return handler(self.first_step(request))
+
+    async def awrap_model_call(self, request, handler):
+        return await handler(self.first_step(request))
+
+
 class CitationValidationError(ValueError):
     """引用修正次数耗尽，阻止未经验证的回答作为最终消息保存。"""
 
@@ -351,5 +403,6 @@ def create_optional_middleware(
 middleware = [
     FilesystemMiddleware(backend=backend, tools=["read_file"]),
     preserve_task_evidence,
+    CurrentTurnEvidenceMiddleware(),
     ToolCallLimitMiddleware(run_limit=8, exit_behavior="end"),
 ]

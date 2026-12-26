@@ -22,6 +22,45 @@ def local_url(value: str) -> str:
     return value
 
 
+class RepeatedAnswerGuard:
+    """识别模型在正文之后再次结束思考的情况，丢弃它随后重写的那一份正文。
+
+    vLLM 只去掉思考结束标记，两份正文都会留在内容里。标记对应一个空片段，
+    这里记下首次结束思考时的 token 编号，正文开始后再次遇到它就停止接收正文。
+    """
+
+    MAX_STREAMS = 64
+
+    def __init__(self):
+        self.streams: dict[str, dict] = {}
+
+    def check(self, stream_id: str, choice: dict) -> None:
+        delta = choice["delta"]
+        state = self.streams.setdefault(
+            stream_id, {"marker": None, "thought": False, "answered": False, "closed": False}
+        )
+        token_ids = choice.get("token_ids") or []
+        if delta.get("reasoning") or delta.get("reasoning_content"):
+            state["thought"] = True
+        elif (delta.get("content") or "").strip():
+            state["answered"] = True
+        elif state["thought"] and len(token_ids) == 1 and not delta.get("tool_calls"):
+            if state["marker"] is None and not state["answered"]:
+                state["marker"] = token_ids[0]
+            elif state["answered"] and token_ids[0] == state["marker"]:
+                state["closed"] = True
+        if state["closed"]:
+            delta.pop("content", None)
+        if choice.get("finish_reason"):
+            del self.streams[stream_id]
+        elif len(self.streams) > self.MAX_STREAMS:
+            # *   中途取消的请求没有结束片段，从最早的开始清理。
+            del self.streams[next(iter(self.streams))]
+
+
+_answer_guard = RepeatedAnswerGuard()
+
+
 class LocalChatModel(ChatOpenAI):
     """Convert vLLM reasoning deltas to presence signals at the model boundary."""
 
@@ -29,6 +68,8 @@ class LocalChatModel(ChatOpenAI):
         payload = super()._get_request_payload(input_, stop=stop, **kwargs)
         if not payload.get("extra_body", {}).get("chat_template_kwargs", {}).get("enable_thinking"):
             return payload
+        if payload.get("stream"):
+            payload["extra_body"] = {**payload["extra_body"], "return_token_ids": True}
         question = next(
             (m.get("content") for m in reversed(payload["messages"]) if m["role"] == "user"), None
         )
@@ -45,7 +86,10 @@ class LocalChatModel(ChatOpenAI):
 
     def _convert_chunk_to_generation_chunk(self, chunk, default_chunk_class, base_generation_info):
         choices = chunk.get("choices") or []
-        if choices and (delta := choices[0].get("delta")):
+        if choices and choices[0].get("delta") is not None:
+            delta = choices[0]["delta"]
+            if chunk.get("id"):
+                _answer_guard.check(chunk["id"], choices[0])
             # Discard both provider spellings before LangChain constructs the message.
             reasoning = delta.pop("reasoning", None)
             legacy_reasoning = delta.pop("reasoning_content", None)

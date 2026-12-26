@@ -133,7 +133,7 @@ def test_final_answer_guidance_is_installed_for_each_user_role(monkeypatch):
         prompt = captured["system_prompt"]
         assert "函数或工具名称" in prompt
         assert "用简短中文" in prompt
-        assert "保留查询引用" in prompt
+        assert "都要加引用标记" in prompt
         assert not captured["subagents"]
 
 

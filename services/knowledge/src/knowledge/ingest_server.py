@@ -44,7 +44,8 @@ def create_server(pipeline: Pipeline) -> FastMCP:
     ) -> dict[str, Any]:
         """把一份 PDF 或 Docx 解析、切片、向量化后写入知识库。仅在用户要求入库时使用。
 
-        处理在后台进行，立即返回 job_id。大文件要几分钟，用 get_ingest_status 查看进度。
+        处理在后台进行，立即返回 job_id，大文件要几分钟。提交后直接告诉用户正在处理，
+        不要在同一轮里等待或反复查询进度。
         重新入库同名文件会替换它原来的内容。
         """
         try:
@@ -57,7 +58,7 @@ def create_server(pipeline: Pipeline) -> FastMCP:
     async def get_ingest_status(
         job_id: Annotated[str, Field(description="ingest_document 返回的 job_id")],
     ) -> dict[str, Any]:
-        """查询一次入库任务的进度。status 为 done 表示已经可以检索，failed 时看 message。"""
+        """用户询问进度时查询一次入库任务，未完成时如实告知，不要连续查询。status 为 done 表示已经可以检索，failed 时看 message。"""
         job = pipeline.jobs.get(job_id)
         if job is None:
             return failure(

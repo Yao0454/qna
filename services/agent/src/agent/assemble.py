@@ -22,7 +22,7 @@ from langgraph.store.base import BaseStore
 from . import model as models
 from .backend import AGENT_DIR, backend, deny_memory_write, deny_skill_access
 from .memory import memory, remember_preference
-from .middleware import middleware
+from .middleware import LookupFirstMiddleware, middleware
 from .subagents import SKILL_ROOTS, build_subagents
 
 # ------------------------------ 模式与提示词 ------------------------------ #
@@ -53,7 +53,9 @@ USER_FACING_GUIDANCE = """## 面向用户的表达
 - 先给能从当前依据支持的结论，随后用简短中文说明依据。单项查询可以简短；对比和归纳默认详细。用户明确要短答时遵从。解释必要的专业术语，不要求读者懂软件开发。
 - 直接回答当前问题。除非用户明确请求选项，不要在结尾附上“下一步可选分析”，也不要把未执行的检查写成函数调用清单。
 - 只呈现用户关心的内容。不要在最终答复中出现函数或工具名称、接口名称、工具服务名称、技能、内部资源地址、字段键名或实现细节。用户询问代码或技术资料本身时除外。
-- 保留查询引用。区分资料原文、由资料推出的结论和一般常识，不要把推断写成原文。
+- 每条来自查询结果的事实，句末都要加引用标记，写成 `[序号](#编号)`。编号照抄该工具结果中 `source.ref_id` 的八位字符，同一结果重复引用时序号不变。例如结果里 `ref_id` 为 `3fa9c01b` 时写：报销须在 30 天内提交（《财务制度.pdf》第 5 页）[1](#3fa9c01b)。例子里的编号和内容不能用于实际回答。
+- 以前各轮的查询结果不会保留。本轮回答涉及知识库内容时，先重新查询再回答。只改写或缩短上一条回答时不用查询。
+- 区分资料原文、由资料推出的结论和一般常识，不要把推断写成原文。
 - 依据不足时，用简短句子说明还缺哪一项。用“可能”只描述有依据支持的推测。"""
 
 
@@ -120,6 +122,7 @@ def create_workbench_agent(
     # *   2. 只留下该模式允许父图直接调用的工具。
     allowed = PARENT_DATA_TOOLS[active]
     tools = [tool for tool in data_tools if allowed is None or tool.name in allowed]
+    tools_from_mcp = bool(tools)
     #!   没有偏好库时不提供“记住偏好”，避免模型写出无法保存的调用。
     if store is not None:
         tools.append(remember_preference)
@@ -140,7 +143,10 @@ def create_workbench_agent(
         checkpointer=checkpointer,
         store=store,
         memory=memory,
-        middleware=middleware,
+        #!   没有连上资料工具时不能强制调用，否则只剩读取技能可选。
+        middleware=[*middleware, LookupFirstMiddleware()]
+        if active == "qa" and tools_from_mcp
+        else middleware,
         permissions=[allow_skill_read, deny_skill_access, deny_memory_write],
         name=f"qna-{active}",
     )
