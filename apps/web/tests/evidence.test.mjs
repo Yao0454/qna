@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createServer } from 'vite';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const server = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+const api = await server.ssrLoadModule('/src/evidence.ts');
+
+test.after(() => server.close());
+
+test('cleanMetaText strips bold, headings, links and backticks', () => {
+  assert.equal(api.cleanMetaText('**新进教工办理校园卡**'), '新进教工办理校园卡');
+  assert.equal(api.cleanMetaText('## 第一章 **总则** > `申请条件`'), '第一章 总则 > 申请条件');
+  assert.equal(api.cleanMetaText('详见[学生手册](https://example.com)说明'), '详见学生手册说明');
+});
+
+test('extractKeywords segments Chinese query into meaningful multi-char terms', () => {
+  const words = api.extractKeywords('校园卡丢失补办流程');
+  assert.ok(words.includes('补办'), `expected 补办 in ${words}`);
+  assert.ok(words.includes('校园卡') || words.includes('校园'), `expected 校园卡 in ${words}`);
+  assert.ok(!words.includes('补') && !words.includes('卡'), `single chars must not be highlighted: ${words}`);
+  const words2 = api.extractKeywords('工本费与挂失手续怎么办？');
+  assert.ok(words2.includes('工本费'), `expected 工本费 in ${words2}`);
+  assert.ok(words2.includes('挂失'), `expected 挂失 in ${words2}`);
+});
+
+test('splitKeywordHighlights marks longest keywords without overlap', () => {
+  const segs = api.splitKeywordHighlights('校园卡丢失后请及时挂失并补办新卡。', ['校园卡', '丢失', '补办', '挂失']);
+  assert.deepEqual(segs.filter(s => s.mark).map(s => s.text), ['校园卡', '丢失', '挂失', '补办']);
+  assert.equal(segs.map(s => s.text).join(''), '校园卡丢失后请及时挂失并补办新卡。');
+});
+
+test('buildEvidenceModel returns independent cards with stripped extension and no label text', () => {
+  const model = api.buildEvidenceModel([
+    {
+      ref: 'a1b2c3d4', title: '知识库原文', tool: 'search_knowledge', detail: '本地知识库',
+      fields: [
+        { path: 'query', label: '检索内容', value: '校园卡丢失补办流程', unit: '' },
+        { path: 'passages.0.file_name', label: '文档', value: '校园卡使用手册.pdf', unit: '' },
+        { path: 'passages.0.page', label: '页码', value: 3, unit: '' },
+        { path: 'passages.0.section', label: '章节', value: '**第三章 卡务管理**', unit: '' },
+        { path: 'passages.0.text', label: '原文', value: '校园卡补办正文。', unit: '' },
+        { path: 'passages.1.file_name', label: '文档', value: '常见问题解答.html', unit: '' },
+        { path: 'passages.1.section', label: '章节', value: '挂失与补办', unit: '' },
+        { path: 'passages.1.text', label: '原文', value: '自助挂失即可。', unit: '' },
+      ],
+    },
+  ]);
+  assert.deepEqual(model.queries, ['校园卡丢失补办流程']);
+  assert.equal(model.cards.length, 2);
+  assert.deepEqual(model.cards.map(c => c.index), [1, 2]);
+  assert.equal(model.cards[0].title, '校园卡使用手册');
+  assert.equal(model.cards[0].fullTitle, '校园卡使用手册.pdf');
+  assert.equal(model.cards[0].ext, 'PDF');
+  assert.equal(model.cards[0].section, '第三章 卡务管理');
+  assert.equal(model.cards[0].page, '3');
+  assert.equal(model.cards[1].ext, 'HTML');
+  assert.equal(model.cards[1].page, null);
+  assert.equal(model.cards[1].title, '常见问题解答');
+});

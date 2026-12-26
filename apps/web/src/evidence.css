@@ -1,0 +1,245 @@
+/* 证据工作区：严格三层卡片结构，禁止表格与键值标签 */
+.evidence-pane {
+  --ev-panel-bg: light-dark(#FAF8F5, #23221E);
+  --ev-card-bg: light-dark(#FFFFFF, #2D2C27);
+  --ev-card-border: light-dark(#EAE6DF, #3F3E36);
+  --ev-card-border-hover: light-dark(#D6CFC5, #5A574B);
+  --ev-accent: #C96442;
+  --ev-title-color: light-dark(#1A1A1A, #F0EDE6);
+  --ev-body-color: light-dark(#3D3D3D, #D6D2C8);
+  --ev-meta-color: light-dark(#7A756D, #ABA69B);
+  --ev-badge-bg: light-dark(#F5E6DF, #453027);
+  --ev-query-bg: light-dark(#F0ECE4, #322F28);
+  --ev-quote-bg: light-dark(#FAF9F6, #272620);
+  --ev-quote-border: light-dark(#E5DFD5, #47443B);
+  --ev-mark-bg: light-dark(#FEF08A, rgba(202, 138, 4, .42));
+  --ev-mark-color: light-dark(#1A1A1A, #FFF4C2);
+  background: var(--ev-panel-bg);
+}
+
+/* 顶部栏：参考来源 (N) 14px 加粗 */
+.evidence-pane > header.ev-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px 12px 18px;
+  border-bottom: 0;
+  background: var(--ev-panel-bg);
+}
+.ev-topbar h2 {
+  margin: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ev-title-color);
+  letter-spacing: 0;
+}
+.ev-top-actions { display: flex; align-items: center; gap: 2px; }
+.evidence-pane .ev-icon-btn {
+  width: 30px;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ev-meta-color);
+}
+.evidence-pane .ev-icon-btn:hover { background: var(--ev-query-bg); color: var(--ev-title-color); }
+
+/* 检索词胶囊条 */
+.ev-query-bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 18px 10px;
+  background: var(--ev-panel-bg);
+}
+.ev-query-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ev-query-bg);
+  color: var(--ev-meta-color);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.ev-query-pill svg { flex: none; color: var(--ev-meta-color); }
+.ev-query-pill span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 滚动列表区 */
+.evidence-content.evidence-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 14px 22px;
+  background: var(--ev-panel-bg);
+}
+.ev-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+/* 独立白底圆角卡片 */
+.evidence-pane .ev-card {
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ev-card-border);
+  background: var(--ev-card-bg);
+  box-shadow: none;
+  outline: none;
+  overflow-wrap: anywhere;
+  transition: border-color .22s ease, box-shadow .22s ease;
+}
+.evidence-pane .ev-card:hover { border-color: var(--ev-card-border-hover); }
+.evidence-pane .ev-card[data-selected="true"] {
+  border-color: var(--ev-accent);
+  box-shadow: 0 0 0 2px light-dark(rgba(201, 100, 66, .13), rgba(201, 100, 66, .28));
+}
+.evidence-pane .ev-card:focus-visible { outline: 2px solid var(--ev-accent); outline-offset: 2px; }
+
+/* 第一层：来源标题行 */
+.ev-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.ev-badge {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--ev-badge-bg);
+  color: var(--ev-accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ev-doc-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ev-title-color);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ev-ext-tag {
+  flex: none;
+  margin-top: 1px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--ev-query-bg);
+  color: var(--ev-meta-color);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  line-height: 1;
+}
+
+/* 第二层：章节路径与页码小标签（无“章节/页码”文字前缀） */
+.ev-meta-row {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ev-meta-color);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ev-meta-sec {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ev-meta-dot { flex: none; opacity: .75; }
+.ev-meta-page { flex: none; font-variant-numeric: tabular-nums; }
+
+/* 第三层：原文摘录区（左侧 3px 竖线 + 4 行折叠） */
+.ev-excerpt {
+  margin-top: 10px;
+  border-left: 3px solid var(--ev-quote-border);
+  background: var(--ev-quote-bg);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+.ev-excerpt-text {
+  margin: 0;
+  color: var(--ev-body-color);
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ev-excerpt-text[data-clamped="true"] {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ev-excerpt-text mark {
+  background: var(--ev-mark-bg);
+  color: var(--ev-mark-color);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.ev-excerpt-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.evidence-pane .ev-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ev-accent);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.evidence-pane .ev-expand-btn:hover { background: var(--ev-badge-bg); }
+.evidence-pane .ev-expand-btn svg { transition: transform .24s ease; }
+.evidence-pane .ev-expand-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+@media (max-width: 768px) {
+  .evidence-content.evidence-content { padding-inline: 12px; }
+  .ev-query-bar { padding-inline: 14px; }
+}

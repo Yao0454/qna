@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { Citation, Turn } from './types';
 import remarkGfm from 'remark-gfm';
 import ReportCode from './components/ReportCode';
 import CodeBlock from './components/CodeBlock';
 import './report.css';
-import { Check, ChevronRight, CircleAlert, Copy, Layers, Maximize2, MessageCircleQuestion, Minimize2, Pencil, RotateCcw, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { Check, ChevronRight, CircleAlert, Copy, Layers, MessageCircleQuestion, Pencil, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { reportText } from './display';
 import RunActivity from './components/RunActivity';
@@ -187,41 +186,4 @@ export function ConversationTurn({ turn, running, onInspect, onRetry, onEdit, on
   </article>;
 }
 
-interface EvidencePanelProps {
-  turn: Turn;
-  selected?: string | null;
-  onClose: () => void;
-}
-
-export function EvidencePanel({ turn, selected, onClose }: EvidencePanelProps) {
-  const panel = useRef<HTMLElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
-  const citations = turn.citations ?? [];
-  const [full, setFull] = useState(false);
-  function startResize(event: ReactPointerEvent<HTMLDivElement>) {
-    const pane = panel.current;
-    if (!pane) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const move = (e: PointerEvent) => pane.style.setProperty('--pane-w', Math.min(760, Math.max(320, window.innerWidth - e.clientX)) + 'px');
-    const end = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', end);
-  }
-  useEffect(() => {
-    close.current?.focus({ preventScroll: true });
-  }, [turn.id]);
-  useEffect(() => {
-    if (selected) panel.current?.querySelector<HTMLElement>('[data-selected="true"]')?.focus();
-  }, [selected, turn.id]);
-  return <aside ref={panel} className="evidence-pane" data-full={full} aria-label="证据工作区">
-    <div className="pane-resize" role="separator" aria-orientation="vertical" aria-label="调整面板宽度" onPointerDown={startResize} />
-    <header><div><Layers size={18} /><strong>证据工作区</strong></div><span className="pane-tools"><button className="icon-button" aria-pressed={full} aria-label={full ? '退出全屏' : '全屏查看'} title={full ? '退出全屏' : '全屏查看'} onClick={() => setFull(v => !v)}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button><button ref={close} className="icon-button" onClick={onClose} aria-label="关闭证据面板"><X size={18} /></button></span></header>
-    <div className="evidence-title"><h2>查询证据</h2></div>
-    <div key={turn.id} className="evidence-content route-content">
-      <div className="source-list">{citations.map((item, i) => <article key={item.ref} tabIndex={-1} data-selected={selected === item.ref}>
-        <div className="source-name"><span>{i + 1}</span><h3>{item.title}</h3></div>
-        {!!item.fields?.length && <dl>{item.fields.map(f => <div key={f.path}><dt>{f.label}</dt><dd>{f.value} {f.unit}</dd></div>)}</dl>}
-        <p className="source-detail">{item.detail}</p>
-      </article>)}</div></div>
-  </aside>;
-}
+export { EvidencePanel } from './components/EvidencePanel';
