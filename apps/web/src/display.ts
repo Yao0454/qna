@@ -5,7 +5,7 @@ export const TOOL_LABELS: Record<string, string> = {
   search_knowledge: '检索知识库',
   list_documents: '查看已入库文档',
   list_source_files: '查看资料目录',
-  ingest_document: '提交资料入库',
+  ingest_documents: '提交资料入库',
   get_ingest_status: '查询入库进度',
 };
 

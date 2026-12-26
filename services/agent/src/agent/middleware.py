@@ -404,5 +404,7 @@ middleware = [
     FilesystemMiddleware(backend=backend, tools=["read_file"]),
     preserve_task_evidence,
     CurrentTurnEvidenceMiddleware(),
-    ToolCallLimitMiddleware(run_limit=8, exit_behavior="end"),
+    # *   超出次数的调用不执行，模型依据已有结果作答。模型调用上限防止它一直重试。
+    ToolCallLimitMiddleware(run_limit=8, exit_behavior="continue"),
+    ModelCallLimitMiddleware(run_limit=12, exit_behavior="error"),
 ]

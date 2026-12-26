@@ -72,11 +72,12 @@ def test_ingest_then_search_through_both_servers(tmp_path):
         listed = await call(ingest, "list_source_files")
         assert listed["data"]["files"] == [{"file_name": "手册.pdf", "indexed": False}]
 
-        started = await call(ingest, "ingest_document", file_name="手册.pdf")
-        job_id = started["data"]["job_id"]
-        await finish(pipeline, pipeline.jobs[job_id])
-        status = await call(ingest, "get_ingest_status", job_id=job_id)
-        assert (status["data"]["status"], status["data"]["chunks"]) == ("done", 2)
+        assert (await call(ingest, "get_ingest_status"))["error"]["code"] == "NO_JOBS"
+        started = await call(ingest, "ingest_documents", file_names=["手册.pdf", "无.pdf"])
+        assert (started["data"]["submitted"], started["data"]["rejected"]) == (1, 1)
+        await finish(pipeline, pipeline.latest_jobs()[0])
+        status = (await call(ingest, "get_ingest_status"))["data"]
+        assert (status["done"], status["processing"], status["files"][0]["chunks"]) == (1, 0, 2)
         assert (await call(ingest, "list_source_files"))["data"]["files"][0]["indexed"] is True
 
         found = await call(search, "search_knowledge", query="怎么报销", top_k=1)
@@ -94,6 +95,27 @@ def test_ingest_then_search_through_both_servers(tmp_path):
         assert [(d["file_name"], d["chunks"]) for d in documents["data"]["documents"]] == [
             ("手册.pdf", 2)
         ]
+
+    asyncio.run(exercise())
+
+
+def test_one_call_submits_every_file_and_status_shows_the_latest_job(tmp_path):
+    for n in range(12):
+        (tmp_path / f"{n:02}.pdf").write_bytes(b"pdf%d" % n)
+
+    async def parse(path):
+        return HANDBOOK
+
+    async def exercise():
+        pipeline = Pipeline(tmp_path, store=memory_store(), embedder=FakeEmbedder(), parse=parse)
+        server = ingest_server.create_server(pipeline)
+        for expected in ("已入库", "内容没有变化"):
+            assert (await call(server, "ingest_documents"))["data"]["submitted"] == 12
+            for job in pipeline.latest_jobs():
+                await finish(pipeline, job)
+            status = (await call(server, "get_ingest_status"))["data"]
+            assert (status["total"], status["done"]) == (12, 12)
+            assert all(item["message"].startswith(expected) for item in status["files"])
 
     asyncio.run(exercise())
 
@@ -184,11 +206,8 @@ def test_only_files_inside_the_documents_directory_are_accepted(tmp_path):
             with pytest.raises(FileRejected):
                 pipeline.submit(name)
         server = ingest_server.create_server(pipeline)
-        rejected = await call(server, "ingest_document", file_name="../secret.pdf")
+        rejected = await call(server, "ingest_documents", file_names=["../secret.pdf"])
         assert rejected["error"]["code"] == "FILE_REJECTED" and not pipeline.jobs
-        assert (await call(server, "get_ingest_status", job_id="x"))["error"][
-            "code"
-        ] == "JOB_NOT_FOUND"
 
     asyncio.run(exercise())
 

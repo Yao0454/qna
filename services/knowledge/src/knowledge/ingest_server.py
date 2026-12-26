@@ -35,36 +35,57 @@ def create_server(pipeline: Pipeline) -> FastMCP:
         return success("list_source_files", DATASOURCE, {"total": len(files), "files": files})
 
     @server.tool(annotations=ToolAnnotations(readOnlyHint=False, idempotentHint=True))
-    async def ingest_document(
-        file_name: Annotated[
-            str,
-            Field(min_length=1, description="资料目录里的文件名，须是 list_source_files 返回的值"),
-        ],
+    async def ingest_documents(
+        file_names: Annotated[
+            list[str] | None,
+            Field(
+                description="要入库的文件名，须是 list_source_files 返回的值，可以一次给出多个。"
+                "不填时处理资料目录里的全部文件"
+            ),
+        ] = None,
         force: Annotated[bool, Field(description="内容没有变化时也重新解析")] = False,
     ) -> dict[str, Any]:
-        """把一份 PDF 或 Docx 解析、切片、向量化后写入知识库。仅在用户要求入库时使用。
+        """把 PDF 或 Docx 解析、切片、向量化后写入知识库。仅在用户要求入库时使用。
 
-        处理在后台进行，立即返回 job_id，大文件要几分钟。提交后直接告诉用户正在处理，
-        不要在同一轮里等待或反复查询进度。
-        重新入库同名文件会替换它原来的内容。
+        多个文件放在同一次调用里提交。处理在后台进行并立即返回，大文件要几分钟。
+        提交后直接告诉用户正在处理，不要在同一轮里等待或反复查询进度。
+        内容没有变化的文件会自动跳过，重新入库同名文件会替换它原来的内容。
         """
-        try:
-            job = pipeline.submit(file_name, force=force)
-        except FileRejected as error:
-            return failure("FILE_REJECTED", str(error))
-        return success("ingest_document", DATASOURCE, job.snapshot())
+        names = list(dict.fromkeys(file_names or pipeline.files()))
+        if not names:
+            return failure("NO_FILES", "资料目录里没有 PDF 或 Docx 文件")
+        files, rejected = [], []
+        for name in names:
+            try:
+                files.append(pipeline.submit(name, force=force).snapshot())
+            except FileRejected as error:
+                rejected.append({"file_name": name, "status": "rejected", "message": str(error)})
+        if not files:
+            return failure("FILE_REJECTED", "；".join(item["message"] for item in rejected))
+        data = {"submitted": len(files), "rejected": len(rejected), "files": files + rejected}
+        return success("ingest_documents", DATASOURCE, data)
 
     @server.tool(annotations=READ_ONLY)
-    async def get_ingest_status(
-        job_id: Annotated[str, Field(description="ingest_document 返回的 job_id")],
-    ) -> dict[str, Any]:
-        """用户询问进度时查询一次入库任务，未完成时如实告知，不要连续查询。status 为 done 表示已经可以检索，failed 时看 message。"""
-        job = pipeline.jobs.get(job_id)
-        if job is None:
+    async def get_ingest_status() -> dict[str, Any]:
+        """用户询问进度时查询一次，返回每个文件最近一次入库的进度，不要连续查询。
+
+        status 为 done 表示已经可以检索，failed 时看 message，其余表示还在处理。
+        """
+        files = [job.snapshot() for job in pipeline.latest_jobs()]
+        if not files:
             return failure(
-                "JOB_NOT_FOUND", "没有这个入库任务。服务重启后任务记录会清空，可查看文件是否已入库"
+                "NO_JOBS", "入库服务启动以来没有入库任务，可以查看资料目录确认文件是否已入库"
             )
-        return success("get_ingest_status", DATASOURCE, job.snapshot())
+        done = sum(item["status"] == "done" for item in files)
+        failed = sum(item["status"] == "failed" for item in files)
+        data = {
+            "total": len(files),
+            "done": done,
+            "failed": failed,
+            "processing": len(files) - done - failed,
+            "files": files,
+        }
+        return success("get_ingest_status", DATASOURCE, data)
 
     return server
 

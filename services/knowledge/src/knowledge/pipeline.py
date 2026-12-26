@@ -118,6 +118,10 @@ class Pipeline:
         task.add_done_callback(lambda _: self.tasks.pop(job.job_id, None))
         return job
 
+    def latest_jobs(self) -> list[Job]:
+        """每个文件最近一次的任务。"""
+        return list({job.file_name: job for job in self.jobs.values()}.values())
+
     async def _run(self, job: Job, path: Path, force: bool) -> None:
         async with self.lock:
             try:

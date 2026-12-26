@@ -10,7 +10,7 @@ PDF / Docx ─► MinerU 解析 ─► 切片 ─► 向量化 ─► Qdrant ─
 | 服务 | 地址 | 工具 |
 |---|---|---|
 | `knowledge-search` | `:8765/mcp` | `search_knowledge` 检索原文片段；`list_documents` 列出已入库文档 |
-| `knowledge-ingest` | `:8766/mcp` | `list_source_files` 查看资料目录；`ingest_document` 提交入库；`get_ingest_status` 查询进度 |
+| `knowledge-ingest` | `:8766/mcp` | `list_source_files` 查看资料目录；`ingest_documents` 一次提交多个或全部文件；`get_ingest_status` 查询全部任务的进度 |
 
 ## 入库
 

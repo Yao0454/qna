@@ -18,10 +18,14 @@ TOOL_DISPLAY: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
     "search_knowledge": ("知识库原文", (("query", "检索内容", ""),)),
     "list_documents": ("已入库文档", (("total", "文档总数", "份"),)),
     "list_source_files": ("资料目录", (("total", "文件总数", "份"),)),
-    "ingest_document": ("提交入库", (("file_name", "文件", ""), ("message", "状态", ""))),
+    "ingest_documents": ("提交入库", (("submitted", "已提交", "份"), ("rejected", "未接受", "份"))),
     "get_ingest_status": (
         "入库进度",
-        (("file_name", "文件", ""), ("message", "状态", ""), ("chunks", "片段数", "个")),
+        (
+            ("done", "已完成", "份"),
+            ("processing", "处理中", "份"),
+            ("failed", "失败", "份"),
+        ),
     ),
 }
 
@@ -38,6 +42,11 @@ ROW_FIELDS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
     ),
     "list_documents": ("documents", (("file_name", "文档", ""), ("chunks", "片段数", "个"))),
     "list_source_files": ("files", (("file_name", "文件", ""),)),
+    "ingest_documents": ("files", (("file_name", "文件", ""), ("message", "状态", ""))),
+    "get_ingest_status": (
+        "files",
+        (("file_name", "文件", ""), ("message", "状态", ""), ("chunks", "片段数", "个")),
+    ),
 }
 
 

@@ -131,6 +131,17 @@ def test_subagent_call_limit_preserves_evidence_and_parent_answer(
     asyncio.run(check())
 
 
+def test_tool_call_limit_still_ends_with_an_answer(monkeypatch):
+    calls = [tool_call(name="list_documents", id=f"c{n}", args={}) for n in range(10)]
+    _, graph = qa_graph(
+        monkeypatch, [AIMessage(content="", tool_calls=calls), AIMessage(content="已查到一部分。")]
+    )
+    result = asyncio.run(graph.ainvoke({"messages": [HumanMessage(content="查资料")]}))
+    results = [m for m in result["messages"] if isinstance(m, ToolMessage)]
+    assert [m.status for m in results].count("success") == 8 and len(results) == 10
+    assert result["messages"][-1].text == "已查到一部分。"
+
+
 def test_delegated_tool_results_become_citations(monkeypatch, passage_review):
     _, graph = qa_graph(
         monkeypatch,
