@@ -25,6 +25,14 @@ mcp_urls = [
 ]
 
 
+# *   没查到时，小模型爱推荐并不存在的主题、编造部门和渠道，同样在结果旁边提醒。
+NOT_FOUND_HINT = (
+    "\n如果这些内容没有回答用户的问题，就亲切地说明暂时没有收录相关信息，"
+    "建议换个说法再问，或联系学校对应部门确认，两三句话即可。"
+    "不要猜具体是哪个部门、网站或公众号，也不要列举其他可以查询的主题。"
+)
+
+
 def tool_envelope(message: ToolMessage) -> dict[str, Any]:
     artifact = message.artifact if isinstance(message.artifact, dict) else {}
     envelope = artifact.get("structured_content")
@@ -81,6 +89,7 @@ def convert_result(result: CallToolResult) -> tuple[str, dict[str, Any]]:
     if isinstance(source, dict) and source.get("ref_id"):
         # *   小模型在长对话里容易漏写引用，把写法放在结果旁边。
         content += f"\n\n用到这条结果的句子，句末写引用标记 [序号](#{source['ref_id']})。"
+        content += NOT_FOUND_HINT
     return content, {"structured_content": result.structuredContent}
 
 
