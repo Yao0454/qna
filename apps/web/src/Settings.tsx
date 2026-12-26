@@ -10,7 +10,7 @@ import './report.css';
 const themes = [['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']] as const;
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 const shortcuts = [[mac ? '⌘ K' : 'Ctrl K', '搜索对话'], ['Enter', '发送消息'], ['Shift + Enter', '输入框换行'], ['Esc', '关闭面板或弹窗']];
-type SettingsTab = 'personalization' | 'appearance' | 'knowledge' | 'keys' | 'data';
+export type SettingsTab = 'personalization' | 'appearance' | 'knowledge' | 'keys' | 'data';
 
 const tabs: { id: SettingsTab; label: string; Icon: typeof UserRound }[] = [
   { id: 'personalization', label: '个性化', Icon: UserRound },
@@ -27,6 +27,7 @@ interface SettingsProps {
   onClose: () => void;
   userName: string;
   onUserName: (name: string) => void;
+  initialTab?: SettingsTab;
 }
 
 interface ActivePillAnim {
@@ -118,7 +119,7 @@ function movePill(pill: HTMLSpanElement | null, kind: 'nav' | 'segment', animate
   return true;
 }
 
-export default function SettingsDialog({ open, theme, onTheme, onClose, userName, onUserName }: SettingsProps) {
+export default function SettingsDialog({ open, theme, onTheme, onClose, userName, onUserName, initialTab = 'personalization' }: SettingsProps) {
   const opener = useRef<HTMLElement | null>(null);
   const navRef = useRef<HTMLDivElement>(null);
   const navPillRef = useRef<HTMLSpanElement | null>(null);
@@ -131,11 +132,13 @@ export default function SettingsDialog({ open, theme, onTheme, onClose, userName
   // Reset initial-sync guards each time the dialog closes so reopening starts in place.
   useEffect(() => {
     if (!open) { navReady.current = false; segReady.current = false; }
-  }, [open]);
+    else setCurrent(initialTab);
+  }, [open, initialTab]);
 
   useLayoutEffect(() => {
     if (!open) return;
     if (movePill(navPillRef.current, 'nav', navReady.current)) navReady.current = true;
+    navRef.current?.querySelector<HTMLElement>('[data-active=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [current, open]);
 
   useLayoutEffect(() => {
@@ -166,12 +169,15 @@ export default function SettingsDialog({ open, theme, onTheme, onClose, userName
   }, []);
 
   function onNavKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+    const keys = ['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
+    const horizontal = window.matchMedia('(max-width: 768px)').matches;
     const index = tabs.findIndex(item => item.id === current);
+    const forward = horizontal ? event.key === 'ArrowRight' : event.key === 'ArrowDown';
+    const backward = horizontal ? event.key === 'ArrowLeft' : event.key === 'ArrowUp';
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-      : (index + (event.key === 'ArrowDown' ? 1 : -1) + tabs.length) % tabs.length;
+      : (index + (forward ? 1 : backward ? -1 : 0) + tabs.length) % tabs.length;
     const nextId = tabs[next].id;
     setCurrent(nextId);
     event.currentTarget.querySelector<HTMLButtonElement>(`#settings-tab-${nextId}`)?.focus();
@@ -214,7 +220,8 @@ export default function SettingsDialog({ open, theme, onTheme, onClose, userName
           <DialogClose asChild><button className="icon-button" aria-label="关闭设置"><X size={18} /></button></DialogClose>
         </header>
         <div className="settings-body">
-          <div ref={navRef} className="settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical" onKeyDown={onNavKeyDown}>
+          <div ref={navRef} className="settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical" onKeyDown={onNavKeyDown}
+            onScroll={() => { movePill(navPillRef.current, 'nav', false); }}>
             <span ref={setNavPill} className="settings-nav-indicator" aria-hidden="true" />
             {tabs.map(({ id, label, Icon }) => <button key={id} type="button" role="tab" id={`settings-tab-${id}`}
               aria-selected={current === id} aria-controls={`settings-panel-${id}`} tabIndex={current === id ? 0 : -1}

@@ -3,10 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { create } from 'zustand';
 import type { Citation, ProgressStep, Theme, Turn } from './types';
-import { ArrowDown, ArrowUp, BookOpen, CircleHelp, Layers, Moon, PanelLeftOpen, Settings, Square, Sun } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, CircleHelp, Layers, Menu, PanelLeftOpen, Settings, Square, SquarePen, UserRound } from 'lucide-react';
+import ThemeIcon from './components/ThemeIcon';
 import { SlidingPanel } from './components/SlidingPanel';
 import Sidebar from './Sidebar';
 import SettingsDialog from './Settings';
+import type { SettingsTab } from './Settings';
+import { useIsMobile } from './mobile/useIsMobile';
+import { AccountSheet } from './mobile/MobileSheets';
 import { AddImage, ImagePreview } from './components/ImageAttachment';
 import { checkImage, deleteImages, imageDataUrl, readImage, saveImage } from './images';
 import { loadHistory, saveHistory } from './history';
@@ -16,6 +20,7 @@ import { assistantRequest, stopRun, streamAssistant, type AssistantRequest } fro
 import { pickGreeting } from './greetings';
 import './style.css';
 import './motion.css';
+import './mobile/mobile.css';
 
 function newLocalId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -45,29 +50,6 @@ interface WorkspaceState {
   setSelection: (selection: PanelSelection | null) => void;
 }
 
-function ThemeIcon({ sun }: { sun: boolean }) {
-  const [current, setCurrent] = useState(sun);
-  const [previous, setPrevious] = useState<boolean | null>(null);
-  if (current !== sun) {
-    setPrevious(current);
-    setCurrent(sun);
-  }
-  useEffect(() => {
-    if (previous === null) return;
-    const timer = window.setTimeout(() => setPrevious(null), 900);
-    return () => window.clearTimeout(timer);
-  }, [previous]);
-  const stateClass = previous !== null ? 'theme-icon theme-icon-in' : 'theme-icon';
-  return <>
-    {previous !== null && <span key="prev" className="theme-icon theme-icon-out" aria-hidden="true">
-      {previous ? <Sun size={17} /> : <Moon size={17} />}
-    </span>}
-    <span key={current ? 'sun' : 'moon'} className={stateClass} aria-hidden="true">
-      {current ? <Sun size={17} /> : <Moon size={17} />}
-    </span>
-  </>;
-}
-
 function loadUserName(): string {
   try { return localStorage.getItem('qna-user-name') ?? ''; } catch { return ''; }
 }
@@ -94,6 +76,9 @@ const useWorkspace = create<WorkspaceState>(set => ({
 }));
 
 function App() {
+  const isMobile = useIsMobile();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('personalization');
   const [initial] = useState(loadHistory);
   const [sessions, setSessions] = useState(initial.sessions);
   const [active, setActive] = useState(initial.active);
@@ -145,6 +130,9 @@ function App() {
     media.addEventListener('change', resize);
     return () => { media.removeEventListener('change', resize); request.current?.controller.abort(); };
   }, []);
+  useEffect(() => {
+    if (!isMobile) setAccountOpen(false);
+  }, [isMobile]);
   useEffect(() => {
     const keydown = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey) && !historyOpen) {
@@ -348,8 +336,21 @@ function App() {
       }
     }
   }
-  return <div className="workspace">
-    <div className="history-layer" data-open={historyOpen} inert={!historyOpen}><button className="scrim history-scrim" aria-label="收起导航" onClick={() => setHistoryOpen(false)} /><div className="history-drawer"><Sidebar open={historyOpen} sessions={sessions} active={active} autoSearch={searchOnOpen} storageError={storageError} onOpenSettings={() => setSettingsOpen(true)} onSelect={navigate} onNew={() => { setGreetingSeed(s => s + 5); navigate(); }} onClose={() => { setHistoryOpen(false); setSearchOnOpen(false); }}
+  function openSettingsAt(tab: SettingsTab) {
+    setHistoryOpen(false);
+    setAccountOpen(false);
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  }
+  const newChat = () => { setGreetingSeed(s => s + 5); navigate(); };
+
+  return <div className="workspace" data-mobile={isMobile || undefined}>
+    <div className="history-layer" data-open={historyOpen} inert={!historyOpen}><button className="scrim history-scrim" aria-label="收起导航" onClick={() => setHistoryOpen(false)} /><div className="history-drawer"><Sidebar open={historyOpen} sessions={sessions} active={active} autoSearch={searchOnOpen} storageError={storageError}
+      mobile={isMobile}
+      theme={theme}
+      onTheme={setTheme}
+      onOpenKnowledge={() => openSettingsAt('knowledge')}
+      onOpenSettings={() => openSettingsAt('personalization')} onSelect={navigate} onNew={newChat} onClose={() => { setHistoryOpen(false); setSearchOnOpen(false); }}
       onRename={(id,title) => setSessions(list => list.map(s => s.id === id ? { ...s, title } : s))}
       onDelete={id => {
         if (id === active) navigate();
@@ -359,11 +360,20 @@ function App() {
         }).catch(() => setImageError('删除会话图片失败，请重试。'));
       }} /></div></div>
     <main className="conversation">
-      <header className="topbar"><div><span className="history-trigger" data-hidden={historyOpen} inert={historyOpen}><button className="icon-button" aria-label="打开会话列表" onClick={() => { setSearchOnOpen(false); setHistoryOpen(true); }}><PanelLeftOpen size={18} /></button></span>{session ? <strong>{session.title}</strong> : <span>新对话</span>}</div>
+      {isMobile ? <header className="m-topbar">
+        <button type="button" className="m-circle-btn" aria-label="打开会话列表" onClick={() => { setSearchOnOpen(false); setHistoryOpen(true); }}><Menu size={21} /></button>
+        <strong className="m-title">QnA</strong>
+        <div className="m-topbar-actions">
+          <button type="button" className="m-circle-btn" aria-label="新建对话" onClick={newChat}><SquarePen size={19} /></button>
+          <button type="button" className="m-avatar-btn" aria-label="打开个人与设置" onClick={() => { setHistoryOpen(false); setAccountOpen(true); }}>
+            {userName.trim() ? userName.trim().charAt(0) : <UserRound size={18} />}
+          </button>
+        </div>
+      </header> : <header className="topbar"><div><span className="history-trigger" data-hidden={historyOpen} inert={historyOpen}><button className="icon-button" aria-label="打开会话列表" onClick={() => { setSearchOnOpen(false); setHistoryOpen(true); }}><PanelLeftOpen size={18} /></button></span>{session ? <strong>{session.title}</strong> : <span>新对话</span>}</div>
         <div>{lastEvidence && <button className="header-action" aria-expanded={!!selection} onClick={() => selection ? dismissEvidence() : inspect(lastEvidence)}><Layers size={16} /><span>证据</span></button>}
         <button className="icon-button" aria-label="打开设置" title="设置" onClick={() => setSettingsOpen(true)}><Settings size={17}/></button>
         <button className="icon-button theme-toggle" aria-label="切换明暗主题" title="切换明暗主题" onClick={() => setTheme(theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark')}><ThemeIcon sun={theme === 'dark'} /></button></div>
-      </header>
+      </header>}
       <div className={'chat-body ' + (session ? 'has-session' : 'is-empty')}>
       {session ? <div key={session.id} className="chat-scroll route-content" ref={scroll}
         onWheel={e => {
@@ -387,7 +397,20 @@ function App() {
       </div> : <div key="welcome" className="welcome chat-width route-content"><InkJumpMark replayKey={greetingSeed} /><h1>{greeting}</h1></div>}
       <div className="composer-dock"><div className="composer-area chat-width">
         {session && showJumpBottom && <button type="button" className="jump-to-bottom" aria-label="回到底部" title="回到底部" onClick={jumpToBottom}><ArrowDown size={16} /></button>}
-        <form className="composer" onSubmit={e => { e.preventDefault(); send(); }}>
+        {isMobile ? <form className="composer m-composer" onSubmit={e => { e.preventDefault(); send(); }}>
+          {image && <ImagePreview blob={image} name={image.name} onRemove={() => { setImage(null); setImageError(''); }} />}
+          <div className="m-composer-row">
+            <AddImage onSelect={attach} disabled={running} variant="plus" />
+            <textarea ref={field} rows={1} aria-label="发送消息" maxLength={4000} placeholder="问问 QnA" value={input} onChange={e => setInput(e.target.value)} onPaste={e => {
+              const pasted = Array.from(e.clipboardData.files).find(file => file.type.startsWith('image/'));
+              if (pasted && !running) { e.preventDefault(); attach(pasted); }
+            }} onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
+            }} />
+            {running ? <button className="send m-send" type="button" onClick={stop} aria-label="停止生成"><Square size={14} fill="currentColor" /></button>
+              : <button className="send m-send" type="submit" disabled={!input.trim() && !image} aria-label="发送消息"><ArrowUp size={20} /></button>}
+          </div>
+        </form> : <form className="composer" onSubmit={e => { e.preventDefault(); send(); }}>
         {image && <ImagePreview blob={image} name={image.name} onRemove={() => { setImage(null); setImageError(''); }} />}
         <textarea ref={field} rows={1} aria-label="发送消息" maxLength={4000} placeholder="输入问题…" value={input} onChange={e => setInput(e.target.value)} onPaste={e => {
           const pasted = Array.from(e.clipboardData.files).find(file => file.type.startsWith('image/'));
@@ -398,15 +421,23 @@ function App() {
         <div className="composer-tools">
         <AddImage onSelect={attach} disabled={running} />
         {running ? <button className="send" type="button" onClick={stop} aria-label="停止生成"><Square size={15} fill="currentColor" /></button> : <button className="send" type="submit" disabled={!input.trim() && !image} aria-label="发送消息"><ArrowUp size={19} /></button>}</div>
-      </form>
+      </form>}
       {imageError && <p className="attachment-error" role="alert">{imageError}</p>}
-      {!session && !image && <nav className="starters" aria-label="示例问题">{starters.map(([Icon, label, question]) => <button key={label} onClick={() => void send(question)}><span className="starter-tag"><Icon size={14} />{label}</span><span className="starter-question">{question}</span></button>)}</nav>}
+      {!session && !image && (isMobile
+        ? <nav className="m-starter-chips" aria-label="示例问题">{starters.map(([Icon, label, question]) => <button type="button" key={label} onClick={() => void send(question)}><Icon size={13} /><span>{label}</span></button>)}</nav>
+        : <nav className="starters" aria-label="示例问题">{starters.map(([Icon, label, question]) => <button key={label} onClick={() => void send(question)}><span className="starter-tag"><Icon size={14} />{label}</span><span className="starter-question">{question}</span></button>)}</nav>)}
       {storageError && <p className="storage-warning" role="alert">无法在本机保存会话，关闭窗口后本次内容将丢失。</p>}
       <p className="model-note">内容由本地模型生成，请结合原文核对。</p>
       </div></div></div>
     </main>
     <SlidingPanel>{selectedTurn && selection ? <><button className="scrim evidence-scrim" aria-label="返回对话" onClick={dismissEvidence}/><EvidencePanel turn={selectedTurn} selected={selection.ref} onClose={dismissEvidence} /></> : null}</SlidingPanel>
-    <SettingsDialog open={settingsOpen} theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} userName={userName} onUserName={updateUserName} />
+    {isMobile && <>
+      <AccountSheet open={accountOpen} userName={userName} onUserName={updateUserName} sessionCount={sessions.length}
+        theme={theme} onTheme={setTheme} onClose={() => setAccountOpen(false)}
+        onOpenSettings={() => openSettingsAt('personalization')}
+        onOpenKnowledge={() => openSettingsAt('knowledge')} />
+    </>}
+    <SettingsDialog open={settingsOpen} theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} userName={userName} onUserName={updateUserName} initialTab={settingsTab} />
   </div>;
 }
 
