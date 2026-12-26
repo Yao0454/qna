@@ -14,10 +14,31 @@ from .tool_adapter import tool_envelope, tool_evidence_source
 
 # 为 MCP 工具登记证据卡片的标题和字段：{工具名: (标题, ((数据路径, 标签, 单位), ...))}。
 # 没有登记的工具使用工具名作为标题，字段列表为空。
-TOOL_DISPLAY: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {}
+TOOL_DISPLAY: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
+    "search_knowledge": ("知识库原文", (("query", "检索内容", ""),)),
+    "list_documents": ("已入库文档", (("total", "文档总数", "份"),)),
+    "list_source_files": ("资料目录", (("total", "文件总数", "份"),)),
+    "ingest_document": ("提交入库", (("file_name", "文件", ""), ("message", "状态", ""))),
+    "get_ingest_status": (
+        "入库进度",
+        (("file_name", "文件", ""), ("message", "状态", ""), ("chunks", "片段数", "个")),
+    ),
+}
 
 # 返回列表的工具按行展开字段：{工具名: (列表所在的键, ((列名, 标签, 单位), ...))}。
-ROW_FIELDS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {}
+ROW_FIELDS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
+    "search_knowledge": (
+        "passages",
+        (
+            ("file_name", "文档", ""),
+            ("page", "页码", ""),
+            ("section", "章节", ""),
+            ("text", "原文", ""),
+        ),
+    ),
+    "list_documents": ("documents", (("file_name", "文档", ""), ("chunks", "片段数", "个"))),
+    "list_source_files": ("files", (("file_name", "文件", ""),)),
+}
 
 
 def evidence_fields(tool: str, data: dict) -> list[dict]:

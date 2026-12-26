@@ -7,7 +7,7 @@ requires-python = ">=3.11,<3.12"
 package = false
 
 [tool.uv.workspace]
-members = ["services/agent"]
+members = ["services/agent", "services/knowledge"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
@@ -21,4 +21,4 @@ select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501"]  # 中文长字符串；格式由 ruff format 负责
 
 [tool.pytest.ini_options]
-testpaths = ["services/agent/tests"]
+testpaths = ["services/agent/tests", "services/knowledge/tests"]

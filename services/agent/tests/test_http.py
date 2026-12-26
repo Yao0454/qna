@@ -84,7 +84,7 @@ def test_workbench_resumes_the_selected_sqlite_checkpoint(tmp_path, monkeypatch)
         ]
     )
     monkeypatch.setattr(agent_main, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(agent_main, "open_mcp_session", idle_mcp)
+    monkeypatch.setattr(agent_main, "open_mcp_sessions", idle_mcp)
     monkeypatch.setattr(agent_main, "load_tools", no_tools)
     monkeypatch.setattr("agent.assemble.parent_model", lambda mode: model)
     thread_id = "a" * 32

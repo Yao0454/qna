@@ -22,7 +22,7 @@ from .memory import load_preferences
 from .model import routing_model
 from .router import RouteResult, route_message
 from .store import open_store
-from .tool_adapter import load_tools, open_mcp_session
+from .tool_adapter import load_tools, open_mcp_sessions
 
 # *   会话检查点、偏好和本轮运行记录都放在这个目录，权限只给当前用户。
 DATA_DIR = AGENT_DIR.parents[1] / "data" / "agent"
@@ -49,9 +49,9 @@ async def open_agent_for_user(
 
     async with AsyncExitStack() as stack:
         async with report_activity(Activity("mcp-connect", "mcp", "连接 MCP 服务")):
-            session = await stack.enter_async_context(open_mcp_session())
+            sessions = await stack.enter_async_context(open_mcp_sessions())
         async with report_activity(Activity("mcp-tools", "mcp", "获取可用工具")) as discovery:
-            data_tools = await load_tools(session)
+            data_tools = await load_tools(sessions)
             discovery.detail = f"{len(data_tools)} 个工具"
         checkpointer = await stack.enter_async_context(
             open_checkpointer(DATA_DIR / "checkpoints.sqlite3" if persist_history else None)

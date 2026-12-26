@@ -2,8 +2,8 @@
 
 import os
 import re
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
 import httpx
@@ -15,7 +15,14 @@ from mcp.types import CallToolResult, PaginatedRequestParams, Tool
 
 from .model import local_url
 
-mcp_url = os.environ.get("QNA_MCP_URL", "http://127.0.0.1:8765/mcp")
+# *   可以接多个 MCP 服务，地址用逗号分隔。默认依次是知识库检索和资料入库。
+mcp_urls = [
+    url.strip()
+    for url in os.environ.get(
+        "QNA_MCP_URL", "http://127.0.0.1:8765/mcp,http://127.0.0.1:8766/mcp"
+    ).split(",")
+    if url.strip()
+]
 
 
 def tool_envelope(message: ToolMessage) -> dict[str, Any]:
@@ -42,15 +49,22 @@ def tool_evidence_source(message: ToolMessage, call: dict) -> dict[str, Any] | N
 
 
 @asynccontextmanager
-async def open_mcp_session() -> AsyncGenerator[ClientSession, None]:
-    """连接并初始化 MCP，会话在退出上下文时关闭。"""
+async def open_mcp_session(url: str) -> AsyncGenerator[ClientSession, None]:
+    """连接并初始化一个 MCP 服务，会话在退出上下文时关闭。"""
     async with (
         httpx.AsyncClient(trust_env=False, timeout=30) as http_client,
-        streamable_http_client(local_url(mcp_url), http_client=http_client) as (read, write, _),
+        streamable_http_client(local_url(url), http_client=http_client) as (read, write, _),
         ClientSession(read, write) as session,
     ):
         await session.initialize()
         yield session
+
+
+@asynccontextmanager
+async def open_mcp_sessions() -> AsyncGenerator[list[ClientSession], None]:
+    """按配置顺序连接全部 MCP 服务。任何一个连不上都会报错，避免悄悄缺少工具。"""
+    async with AsyncExitStack() as stack:
+        yield [await stack.enter_async_context(open_mcp_session(url)) for url in mcp_urls]
 
 
 def convert_result(result: CallToolResult) -> tuple[str, dict[str, Any]]:
@@ -83,7 +97,7 @@ def adapt_tool(session: ClientSession, remote: Tool) -> StructuredTool:
     )
 
 
-async def load_tools(session: ClientSession) -> list[StructuredTool]:
+async def list_tools(session: ClientSession) -> list[StructuredTool]:
     """用已初始化的 MCP 会话读取全部工具声明，并逐个创建执行对象。"""
 
     tools = []
@@ -99,3 +113,12 @@ async def load_tools(session: ClientSession) -> list[StructuredTool]:
             return tools
 
         cursor = page.nextCursor
+
+
+async def load_tools(sessions: Sequence[ClientSession]) -> list[StructuredTool]:
+    """合并各服务的工具。重名时模型无法区分该调用哪一个，直接报错。"""
+    tools = [tool for session in sessions for tool in await list_tools(session)]
+    names = [tool.name for tool in tools]
+    if repeated := sorted({name for name in names if names.count(name) > 1}):
+        raise ValueError(f"多个 MCP 服务提供了同名工具：{'、'.join(repeated)}")
+    return tools

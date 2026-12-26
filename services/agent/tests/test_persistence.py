@@ -55,7 +55,7 @@ def test_resume_conversation_and_save_only_long_term_preferences(tmp_path, monke
     )
     monkeypatch.setattr(agent_main, "DATA_DIR", tmp_path)
     monkeypatch.setattr("agent.assemble.parent_model", lambda mode: model)
-    monkeypatch.setattr(agent_main, "open_mcp_session", idle_mcp_session)
+    monkeypatch.setattr(agent_main, "open_mcp_sessions", idle_mcp_session)
     monkeypatch.setattr(agent_main, "load_tools", no_mcp_tools)
 
     async def exercise():

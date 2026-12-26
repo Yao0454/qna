@@ -1,7 +1,13 @@
 import type { Citation } from './types';
 
 // 为 MCP 工具登记面向用户的名称，处理过程和正文会用它替换工具名。
-export const TOOL_LABELS: Record<string, string> = {};
+export const TOOL_LABELS: Record<string, string> = {
+  search_knowledge: '检索知识库',
+  list_documents: '查看已入库文档',
+  list_source_files: '查看资料目录',
+  ingest_document: '提交资料入库',
+  get_ingest_status: '查询入库进度',
+};
 
 export function reportText(text: string, citations: Citation[]) {
   function reference(ref: string) {

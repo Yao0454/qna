@@ -29,10 +29,10 @@ serve() {
   echo "$name 已就绪：http://127.0.0.1:$port/v1  模型名 $model"
 }
 
-# 两个模型共用一张 24G 显卡，依次启动，剩余显存留给 MinerU。
+# 两个模型共用一张 24G 显卡，依次启动，MinerU 解析时另需约 3.2G，比例按此预留。
 # 上下文长度要大于后端单次回复上限（40960）。
 serve qna-chat "$QNA_CHAT_PORT" "$QNA_LLM_PATH" "$QNA_LLM_MODEL" \
-  --max-model-len "${QNA_CHAT_CONTEXT:-65536}" --gpu-memory-utilization "${QNA_CHAT_GPU:-0.74}" --max-num-seqs 4 \
+  --max-model-len "${QNA_CHAT_CONTEXT:-65536}" --gpu-memory-utilization "${QNA_CHAT_GPU:-0.70}" --max-num-seqs 4 \
   --language-model-only --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder
 serve qna-embed "$QNA_EMBED_PORT" "$QNA_EMBED_PATH" "$QNA_EMBED_MODEL" \
   --runner pooling --max-model-len 4096 --gpu-memory-utilization "${QNA_EMBED_GPU:-0.12}" --max-num-seqs 16

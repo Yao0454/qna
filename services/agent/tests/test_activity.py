@@ -27,7 +27,7 @@ def test_mcp_start_precedes_handshake_and_disconnect_releases_session(monkeypatc
                 closed.set()
 
         monkeypatch.setattr(agent_main, "DATA_DIR", tmp_path)
-        monkeypatch.setattr(agent_main, "open_mcp_session", connect)
+        monkeypatch.setattr(agent_main, "open_mcp_sessions", connect)
 
         async def run():
             async with agent_main.open_agent_for_user():
@@ -69,7 +69,7 @@ def test_mcp_discovery_error_carries_no_internal_error_text(monkeypatch, tmp_pat
         assert "private transport detail" not in str(events)
 
     monkeypatch.setattr(agent_main, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(agent_main, "open_mcp_session", connect)
+    monkeypatch.setattr(agent_main, "open_mcp_sessions", connect)
     monkeypatch.setattr(agent_main, "load_tools", failed)
     asyncio.run(check())
 

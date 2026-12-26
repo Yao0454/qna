@@ -2,18 +2,20 @@
 
 基于知识库的问答智能体。后端用 LangGraph + deepagents 编排对话，通过 MCP 调用工具，以 SSE 流式返回回答、处理过程和引用；前端是 React 工作台，可在浏览器使用，也可用 Tauri 2 打包成桌面应用。
 
-> 当前仓库包含智能体核心和前端，**不含知识库检索服务**。智能体从 `QNA_MCP_URL` 指向的 MCP 服务获取工具，接入检索服务后才能查资料。
+知识库支持 PDF 和 Docx：文件经 MinerU 解析、切片、向量化后写入 Qdrant，由两个 MCP 服务提供入库和检索。
 
 ## 架构
 
 ```
-浏览器 / 桌面客户端 ──► services/agent ──► MCP 服务（知识库检索，需自行提供）
+浏览器 / 桌面客户端 ──► services/agent ──► services/knowledge（检索、入库 MCP 服务）
+                             │                   └──► Qdrant、MinerU、向量模型
                              └──► 本地模型（vLLM，OpenAI 兼容接口）
 ```
 
 | 路径 | 内容 |
 |---|---|
 | `services/agent` | 智能体核心与 HTTP 接口 |
+| `services/knowledge` | 知识库的检索与入库 MCP 服务 |
 | `apps/web` | React 工作台，`src-tauri/` 是桌面外壳 |
 | `docs/assistant-sse.md` | 前后端接口与 SSE 事件 |
 
@@ -24,7 +26,7 @@
 ```bash
 uv sync --all-packages
 QNA_LLM_BASE_URL=http://127.0.0.1:8000/v1 QNA_LLM_MODEL=<模型名> \
-  QNA_MCP_URL=http://127.0.0.1:8765/mcp uv run agent
+  uv run agent
 ```
 
 另开终端启动前端，打开 http://127.0.0.1:5173 ：
@@ -46,10 +48,14 @@ pnpm dev
 | `start-vllm.sh` | 对话模型 Qwen3.5-9B（FP8）、向量模型 Qwen3-Embedding-0.6B | `:8000/v1`、`:8001/v1` |
 | `start-mineru.sh` | MinerU 文档解析 | `:8002/docs` |
 | `start-qdrant.sh` | Qdrant 向量库 | `:6333/dashboard` |
+| `start-search.sh` | 知识库检索 MCP 服务 | `:8765/mcp` |
+| `start-ingest.sh` | 资料入库 MCP 服务 | `:8766/mcp` |
 | `start-backend.sh` | 智能体后端 | `:28766` |
 | `start-frontend.sh` | 前端 | `:5173` |
 
-端口、模型目录、镜像版本等默认值在 `scripts/env.sh`，在根目录 `.env` 里覆盖。先启动 vLLM 再启动 MinerU，两者共用显存。
+端口、模型目录、镜像版本等默认值在 `scripts/env.sh`，在根目录 `.env` 里覆盖。先启动 vLLM 再启动 MinerU，两者共用显存。两个 MCP 服务都启动后智能体才能对话。
+
+待入库的 PDF 和 Docx 放在 `data/documents/`，然后在对话里要求入库。细节见 [services/knowledge](services/knowledge/README.md)。
 
 服务在远程机器上时，用 SSH 转发端口后打开 http://127.0.0.1:5173 ：
 
@@ -62,7 +68,7 @@ ssh -N -L 5173:127.0.0.1:5173 -p <端口> <用户>@<服务器>
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
 | `QNA_AGENT_PORT` | `28766` | 智能体监听端口，前端开发代理使用同一变量 |
-| `QNA_MCP_URL` | `http://127.0.0.1:8765/mcp` | MCP 服务地址（streamable HTTP） |
+| `QNA_MCP_URL` | `http://127.0.0.1:8765/mcp,http://127.0.0.1:8766/mcp` | MCP 服务地址（streamable HTTP），多个用逗号分隔 |
 | `QNA_LLM_BASE_URL` | `http://127.0.0.1:8000/v1` | 模型接口地址 |
 | `QNA_LLM_MODEL` | `Qwen3-14B-AWQ` | 默认模型，也用于意图分类 |
 | `QNA_LLM_SPECIALIST_MODEL` | 同默认模型 | 知识库问答模式使用的模型 |
