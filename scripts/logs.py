@@ -154,7 +154,7 @@ def check(before: dict[str, bool]) -> dict[str, bool]:
 
 def banner(screen: Screen, state: dict[str, bool], show_all: bool) -> None:
     info = [
-        screen.paint("QnA 知识库问答助手", ACCENT, bold=True),
+        screen.paint("小塔 · 知识库问答助手", ACCENT, bold=True),
         f"主机 {socket.gethostname()}  {host_ip()}",
         "",
     ]

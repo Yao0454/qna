@@ -1,4 +1,4 @@
-/* 手机端（Gemini Mobile 布局参考，QnA 暖色纸感与 cinetic 前快后慢曲线） */
+/* 手机端（Gemini Mobile 布局参考，暖色纸感与 cinetic 前快后慢曲线） */
 :root {
   --m-sheet-bg: var(--app-bg);
   --m-glow: radial-gradient(ellipse 95% 34% at 50% 100%, light-dark(rgba(29, 154, 120, .11), rgba(16, 185, 129, .10)), transparent 72%);

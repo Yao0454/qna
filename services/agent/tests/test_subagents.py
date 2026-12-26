@@ -207,4 +207,4 @@ def test_topics_come_from_indexed_documents_and_failures_are_harmless():
 
 
 def test_school_name_is_filled_in():
-    assert "{" not in PROMPT and f"你是{SCHOOL}的校园智能助手" in PROMPT
+    assert "{" not in PROMPT and f"你叫小塔，是{SCHOOL}的校园智能助手" in PROMPT

@@ -37,7 +37,7 @@ async def lifespan(application):
         await manager.shutdown()
 
 
-app = FastAPI(title="QnA Agent", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="小塔", docs_url=None, redoc_url=None, lifespan=lifespan)
 MessageText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
 ]

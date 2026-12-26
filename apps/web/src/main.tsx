@@ -379,7 +379,7 @@ function App() {
     <main className="conversation">
       {isMobile ? <header className="m-topbar">
         <button type="button" className="m-circle-btn" aria-label="打开会话列表" onClick={() => { setSearchOnOpen(false); setHistoryOpen(true); }}><Menu size={21} /></button>
-        <strong className="m-title">QnA</strong>
+        <strong className="m-title">小塔</strong>
         <div className="m-topbar-actions">
           <button type="button" className="m-circle-btn" aria-label="新建对话" onClick={newChat}><SquarePen size={19} /></button>
           <button type="button" className="m-avatar-btn" aria-label="打开个人与设置" onClick={() => { setHistoryOpen(false); setAccountOpen(true); }}>
@@ -418,7 +418,7 @@ function App() {
           {image && <ImagePreview blob={image} name={image.name} onRemove={() => { setImage(null); setImageError(''); }} />}
           <div className="m-composer-row">
             <AddImage onSelect={attach} disabled={running} variant="plus" />
-            <textarea ref={field} rows={1} aria-label="发送消息" maxLength={4000} placeholder="问问 QnA" value={input} onChange={e => setInput(e.target.value)} onPaste={e => {
+            <textarea ref={field} rows={1} aria-label="发送消息" maxLength={4000} placeholder="问问小塔" value={input} onChange={e => setInput(e.target.value)} onPaste={e => {
               const pasted = Array.from(e.clipboardData.files).find(file => file.type.startsWith('image/'));
               if (pasted && !running) { e.preventDefault(); attach(pasted); }
             }} onKeyDown={e => {

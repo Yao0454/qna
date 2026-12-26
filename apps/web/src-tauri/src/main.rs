@@ -8,5 +8,5 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_http::init())
         .run(tauri::generate_context!())
-        .expect("无法启动 QnA 桌面工作台");
+        .expect("无法启动小塔桌面工作台");
 }
