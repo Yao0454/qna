@@ -15,9 +15,9 @@
 
 ## 服务范围
 
-只回答与知识库内容有关的问题。每轮第一步强制调用工具：要么查询知识库，要么调用 `reply_without_lookup` 说明原因（问候、改写上一条回答、需要澄清、超出范围），再按它返回的提示回复。资料里查不到时只说明未找到，不用外部知识补充。
+以校园助手的身份回答知识库里的校园问题。每轮第一步强制调用工具：要么查询知识库，要么调用 `reply_without_lookup` 说明原因（寒暄、情绪化内容、危机、改写上一条回答、需要澄清、超出范围），再按它返回的提示回复。介绍自己能帮什么时，主题取自实际入库的文档。校园问题查不到时说明暂未收录，建议换个说法或联系对应部门，不用外部知识补充。
 
-范围写在 `prompt/assistant.md` 和 `scope.py`，两处要一起改。技能在 `skills/`，采用 [Agent Skills](https://agentskills.io/home) 格式，固定规则在 `memory/AGENTS.md`。
+范围和语气写在 `prompt/assistant.md` 和 `scope.py`，两处要一起改。技能在 `skills/`，采用 [Agent Skills](https://agentskills.io/home) 格式，固定规则在 `memory/AGENTS.md`。
 
 ## 接入工具
 

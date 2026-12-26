@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 
 from deepagents import FilesystemPermission, create_deep_agent
@@ -23,10 +24,17 @@ from . import model as models
 from .backend import AGENT_DIR, backend, deny_memory_write, deny_skill_access
 from .memory import memory, remember_preference
 from .middleware import LookupFirstMiddleware, middleware
-from .scope import reply_without_lookup
+from .scope import create_reply_tool
 from .subagents import SKILL_ROOT, build_subagents
 
-PROMPT = (AGENT_DIR / "prompt" / "assistant.md").read_text(encoding="utf-8").strip()
+# *   提示词里的学校名称，没有配置时用“学校”代替。
+SCHOOL = os.environ.get("QNA_SCHOOL_NAME", "").strip() or "学校"
+PROMPT = (
+    (AGENT_DIR / "prompt" / "assistant.md")
+    .read_text(encoding="utf-8")
+    .strip()
+    .replace("{school}", SCHOOL)
+)
 # *   允许父图直接调用的 MCP 工具名，None 表示全部开放。
 # *   只想交给专职子代理的工具，在这里改成白名单并把它排除。
 PARENT_DATA_TOOLS: set[str] | None = None
@@ -89,7 +97,7 @@ def create_workbench_agent(
     guards = list(middleware)
     #!   没有连上资料工具时不能强制第一步调用工具，否则没有资料可查。
     if tools:
-        tools.append(reply_without_lookup)
+        tools.append(create_reply_tool(data_tools))
         guards.append(LookupFirstMiddleware())
     #!   没有偏好库时不提供“记住偏好”，避免模型写出无法保存的调用。
     if store is not None:

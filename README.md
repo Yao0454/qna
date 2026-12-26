@@ -70,6 +70,7 @@ ssh -N -L 5173:127.0.0.1:5173 -p <端口> <用户>@<服务器>
 | `QNA_AGENT_PORT` | `28766` | 智能体监听端口，前端开发代理使用同一变量 |
 | `QNA_MCP_URL` | `http://127.0.0.1:8765/mcp,http://127.0.0.1:8766/mcp` | MCP 服务地址（streamable HTTP），多个用逗号分隔 |
 | `QNA_LLM_BASE_URL` | `http://127.0.0.1:8000/v1` | 模型接口地址 |
+| `QNA_SCHOOL_NAME` | 空 | 助手自我介绍时用的学校名称 |
 | `QNA_LLM_MODEL` | `Qwen3-14B-AWQ` | 对话模型 |
 | `QNA_LLM_API_KEY` | `local` | 模型接口密钥 |
 | `QNA_MODEL_SUPPORTS_IMAGES` | 关 | 设为 `true` 时把图片直接发给模型 |

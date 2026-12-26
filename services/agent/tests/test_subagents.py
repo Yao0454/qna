@@ -2,15 +2,17 @@
 
 import asyncio
 import json
+from typing import get_args
 
 import pytest
-from agent.assemble import create_workbench_agent
+from agent.assemble import PROMPT, SCHOOL, create_workbench_agent
 from agent.events import graph_events
+from agent.scope import GUIDANCE, Reason, create_reply_tool
 from agent.subagents import SubagentDefinition, build_subagents
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.messages.tool import tool_call
-from langchain_core.tools import tool
+from langchain_core.tools import StructuredTool, tool
 
 
 class NamedModel(FakeMessagesListChatModel):
@@ -183,3 +185,28 @@ def test_delegated_tool_results_become_citations(monkeypatch, passage_review):
         assert "两处说法一致。" in "".join(p["text"] for name, p in events if name == "token")
 
     asyncio.run(check())
+
+
+def test_topics_come_from_indexed_documents_and_failures_are_harmless():
+    async def forward():
+        documents = [{"file_name": "校园卡管理办法.pdf"}]
+        return "", {"structured_content": {"data": {"documents": documents}}}
+
+    async def broken():
+        raise ConnectionError
+
+    async def reply(coroutine, reason):
+        lister = StructuredTool(
+            name="list_documents", description="列表", args_schema={}, coroutine=coroutine
+        )
+        return await create_reply_tool([lister]).ainvoke({"reason": reason})
+
+    assert "校园卡管理办法.pdf" in asyncio.run(reply(forward, "out_of_scope"))
+    assert asyncio.run(reply(broken, "out_of_scope")) == GUIDANCE["out_of_scope"]
+    crisis = asyncio.run(reply(forward, "crisis"))
+    assert crisis == GUIDANCE["crisis"] and "12356" in crisis
+    assert set(GUIDANCE) == set(get_args(Reason))
+
+
+def test_school_name_is_filled_in():
+    assert "{" not in PROMPT and f"你是{SCHOOL}的校园智能助手" in PROMPT
