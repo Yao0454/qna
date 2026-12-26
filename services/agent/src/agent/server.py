@@ -20,6 +20,7 @@ from .images import IMAGE_PROMPT, ChatImage
 from .main import DATA_DIR, open_agent, save_static_reply
 from .model import summarize_reasoning
 from .safety import NORMAL, REPLIES, classify
+from .titles import summarize_title
 from .turn_runner import TurnRunner
 
 log = logging.getLogger(__name__)
@@ -222,6 +223,16 @@ async def assistant(request: AssistantRequest):
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     return stream_response(manager.stream(request.run_id), request.run_id)
+
+
+class TitleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    messages: list[ChatMessage] = Field(min_length=1, max_length=6)
+
+
+@app.post("/api/assistant/title")
+async def title(request: TitleRequest):
+    return {"title": await summarize_title([(m.role, m.content) for m in request.messages])}
 
 
 @app.get("/api/assistant/runs/{run_id}/events")

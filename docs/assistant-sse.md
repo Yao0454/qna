@@ -36,3 +36,7 @@
 
 - `GET /api/assistant/runs/{run_id}/events`：从头重放并继续接收该轮事件。
 - `POST /api/assistant/runs/{run_id}/stop`：停止该轮。已经结束的不受影响。
+
+## 对话标题
+
+`POST /api/assistant/title` 接收 `{"messages": [{"role": "user", "content": "…"}, …]}`，最多 6 条，返回 `{"title": "校园卡补办流程"}`。只有寒暄、看不出主题或模型不可用时 `title` 为 `null`，界面继续显示第一句提问。用户改过的名字不会被替换。

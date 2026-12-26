@@ -16,7 +16,8 @@ import { checkImage, deleteImages, imageDataUrl, readImage, saveImage } from './
 import { loadHistory, saveHistory } from './history';
 import { ConversationTurn, EvidencePanel } from './WorkbenchPanels';
 import InkJumpMark from './components/InkJumpMark';
-import { assistantRequest, stopRun, streamAssistant, type AssistantRequest } from './local-chat';
+import { assistantRequest, stopRun, streamAssistant, summarizeTitle, type AssistantRequest } from './local-chat';
+import { defaultTitle, hasDefaultTitle, titleAttempt, titleMessages } from './titles';
 import { pickGreeting } from './greetings';
 import './style.css';
 import './motion.css';
@@ -179,6 +180,22 @@ function App() {
     field.current.style.height = Math.min(field.current.scrollHeight, 150) + 'px';
   }, [input, active]);
 
+  // 回答结束后把标题从第一句提问换成概括。一次只处理一个，旧对话也会依次补上。
+  const titleTried = useRef(new Set<string>());
+  const titleBusy = useRef(false);
+  useEffect(() => {
+    if (running || titleBusy.current) return;
+    const next = sessions.find(s => !titleTried.current.has(titleAttempt(s)) && titleMessages(s));
+    const messages = next && titleMessages(next);
+    if (!next || !messages) return;
+    titleTried.current.add(titleAttempt(next));
+    titleBusy.current = true;
+    void summarizeTitle(messages).catch(() => null).then(title => {
+      titleBusy.current = false;
+      // 等待期间用户可能已经改名。没有结果时也更新一次列表，继续处理下一个。
+      setSessions(list => list.map(s => title && s.id === next.id && hasDefaultTitle(s) ? { ...s, title } : s));
+    });
+  }, [sessions, running]);
   function patch(sid: string, tid: string, changes: Partial<Turn>) {
     setSessions(list => list.map(s => s.id !== sid ? s : { ...s,
       turns: s.turns.map(t => t.id === tid ? { ...t, ...changes } : t),
@@ -261,7 +278,7 @@ function App() {
     setSessions(list => {
       const old = list.find(s => s.id === sid);
       const nextTurns = retry && old ? old.turns.map(t => t.id === tid ? turn : t) : [...(old?.turns ?? []), turn];
-      return [{ id: sid, title: old?.title ?? (question || attachment?.name || '图片').slice(0, 48), turns: nextTurns }, ...list.filter(s => s.id !== sid)];
+      return [{ id: sid, title: old && !hasDefaultTitle(old) ? old.title : defaultTitle(nextTurns[0]), turns: nextTurns }, ...list.filter(s => s.id !== sid)];
     });
     setActive(sid); setSelection(null); if (!retry) { setInput(''); setImage(null); }
     pinned.current = true;

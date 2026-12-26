@@ -154,6 +154,15 @@ export async function stopRun(id: string) {
   if (!response.ok) throw new Error('未能确认操作，请重试。');
 }
 
+export async function summarizeTitle(messages: { role: 'user' | 'assistant'; content: string }[]): Promise<string | null> {
+  const response = await agentFetch('/api/assistant/title', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }),
+  });
+  if (!response.ok) return null;
+  const data: unknown = await response.json();
+  return isRecord(data) && typeof data.title === 'string' && data.title.trim() ? data.title.trim() : null;
+}
+
 export async function streamAssistant(
   body: AssistantRequest,
   signal: AbortSignal,
