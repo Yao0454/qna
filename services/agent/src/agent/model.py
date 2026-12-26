@@ -136,9 +136,15 @@ def get_local_model(model_id: str) -> ChatOpenAI:
 local_model = get_local_model(os.environ.get("QNA_LLM_MODEL", "Qwen3-14B-AWQ"))
 
 
-async def _short_completion(
-    system: str, content: str, max_tokens: int, *, timeout: int = 10
+async def short_completion(
+    system: str,
+    content: str,
+    max_tokens: int,
+    *,
+    timeout: int = 10,
+    response_format: dict | None = None,
 ) -> str | None:
+    """不带思考过程的一次短回答，用于分类和写便签。没有完整结束时返回 None。"""
     response = await local_model.http_async_client.post(
         f"{base_url.rstrip('/')}/chat/completions",
         headers={"Authorization": f"Bearer {local_model.openai_api_key.get_secret_value()}"},
@@ -151,6 +157,7 @@ async def _short_completion(
                 {"role": "system", "content": system},
                 {"role": "user", "content": content},
             ],
+            **({"response_format": response_format} if response_format else {}),
         },
         timeout=timeout,
     )
@@ -162,7 +169,7 @@ async def _short_completion(
 
 async def summarize_reasoning(fragment: str, shown: tuple[str, ...]) -> NoteEdit | None:
     """Distill a live window and check semantic novelty before publishing it."""
-    text = await _short_completion(
+    text = await short_completion(
         "从当前内容提取一项正在核对的具体事项，写成十到二十字的中文短语。"
         "用普通读者看得懂的动作写法，如核对什么或对照哪两项；遇到不确定的内容，用待核实的问题表达。"
         "省略内部用语、具体读数、结论和对写作规则的复述。"
@@ -189,7 +196,7 @@ async def summarize_reasoning(fragment: str, shown: tuple[str, ...]) -> NoteEdit
     if re.search(r"\d", text):
         return None
     if shown:
-        verdict = await _short_completion(
+        verdict = await short_completion(
             "编辑实时便签。候选仅换措辞、重复疑问或笼统说还要核实：输出 0。"
             "候选把同一个问题说得更具体（如补上对象、条件或对照项）：输出该历史便签的序号，覆盖它。"
             "候选包含独立的依据或不同问题：输出 NEW。只输出一个编号或 NEW。",

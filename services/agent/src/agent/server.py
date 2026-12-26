@@ -17,8 +17,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from .activity import stream_with_activity
 from .events import graph_events
 from .images import IMAGE_PROMPT, ChatImage
-from .main import DATA_DIR, open_agent
+from .main import DATA_DIR, open_agent, save_static_reply
 from .model import summarize_reasoning
+from .safety import NORMAL, REPLIES, classify
 from .turn_runner import TurnRunner
 
 log = logging.getLogger(__name__)
@@ -119,6 +120,25 @@ async def answer_events(request, trace, *, started=None):
             yield "done", done
             return
         messages[-1]["content"] = request.image.user_content(messages[-1]["content"], image_input)
+
+    #!   必须在检索和主模型之前。命中后由代码直接回复，不再经过模型。
+    intent = NORMAL if is_image_only(request) else await classify(request.messages[-1].content)
+    if intent != NORMAL:
+        log.info("安全路由拦截 %s：%s", trace, intent)
+        yield "token", {"text": REPLIES[intent]}
+        done = {"message_id": trace, "duration_ms": round((monotonic() - started) * 1000)}
+        if request.thread_id:
+            try:
+                done["checkpoint_id"] = await save_static_reply(
+                    messages, REPLIES[intent], thread_id=request.thread_id, checkpoint_id=parent
+                )
+            except Exception as exc:
+                #!   历史没有存上也要把这段话完整交给用户，下一轮从上一个检查点继续。
+                log.warning("固定回复 %s 未写入会话 (%s)", trace, type(exc).__name__)
+                if request.checkpoint_id:
+                    done["checkpoint_id"] = request.checkpoint_id
+        yield "done", done
+        return
 
     async def run():
         async with open_agent(

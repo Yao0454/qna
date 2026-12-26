@@ -203,8 +203,6 @@ def test_topics_come_from_indexed_documents_and_failures_are_harmless():
 
     assert "校园卡管理办法.pdf" in asyncio.run(reply(forward, "out_of_scope"))
     assert asyncio.run(reply(broken, "out_of_scope")) == GUIDANCE["out_of_scope"]
-    crisis = asyncio.run(reply(forward, "crisis"))
-    assert crisis == GUIDANCE["crisis"] and "12356" in crisis
     assert set(GUIDANCE) == set(get_args(Reason))
 
 

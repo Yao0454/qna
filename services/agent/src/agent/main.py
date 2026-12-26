@@ -1,4 +1,4 @@
-"""运行入口：打开会话并恢复检查点。
+"""运行入口：打开会话、恢复检查点、保存固定回复。
 
 建图本身在组装模块。这里负责连接 MCP 服务和本地数据库，再把现成的工具交出去。
 """
@@ -10,6 +10,7 @@ from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack, asynccontextmanager
 from uuid import uuid4
 
+from langchain_core.messages import AIMessage
 from langgraph.graph.state import CompiledStateGraph
 
 from .activity import Activity, report_activity
@@ -24,6 +25,35 @@ from .tool_adapter import load_tools, open_mcp_sessions
 DATA_DIR = AGENT_DIR.parents[1] / "data" / "agent"
 
 
+def thread_key(thread_id: str) -> str:
+    # *   第一项是固定值，保留它才能读到已有的会话。
+    return json.dumps(["default", thread_id])
+
+
+async def save_static_reply(messages, reply: str, *, thread_id: str, checkpoint_id: str) -> str:
+    """把没有经过模型的一轮写进会话历史，返回新的检查点编号，下一轮可以接着问。
+
+    checkpoint_id 是上一轮的检查点。首轮传入一个不存在的编号，从新的分支开始。
+    """
+    DATA_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    config = {
+        "configurable": {
+            "thread_id": thread_key(thread_id),
+            "checkpoint_ns": "",
+            "checkpoint_id": checkpoint_id,
+        }
+    }
+    async with open_checkpointer(DATA_DIR / "checkpoints.sqlite3") as saver:
+        graph = create_workbench_agent(checkpointer=saver)
+        updated = await graph.aupdate_state(
+            config, {"messages": [*messages, AIMessage(content=reply)]}, as_node="model"
+        )
+        #!   写入后如果还有没走完的步骤，直接标为结束，否则下一轮会先补跑模型。
+        if (await graph.aget_state(updated)).next:
+            updated = await graph.aupdate_state(updated, None, as_node="__end__")
+        return updated["configurable"]["checkpoint_id"]
+
+
 @asynccontextmanager
 async def open_agent(
     *, thread_id: str | None = None, persist_history: bool = True
@@ -32,8 +62,7 @@ async def open_agent(
 
     persist_history 为假时不写检查点。
     """
-    # *   第一项是固定值，保留它才能读到已有的会话。
-    session_key = json.dumps(["default", thread_id or uuid4().hex])
+    session_key = thread_key(thread_id or uuid4().hex)
     DATA_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     async with AsyncExitStack() as stack:
