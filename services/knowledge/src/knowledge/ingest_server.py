@@ -12,6 +12,7 @@ from pydantic import Field
 from . import config
 from .embedding import Embedder
 from .envelope import failure, success
+from .names import match_name
 from .pipeline import FileRejected, Pipeline
 from .store import KnowledgeStore
 
@@ -40,7 +41,7 @@ def create_server(pipeline: Pipeline) -> FastMCP:
             list[str] | None,
             Field(
                 description="要入库的文件名，须是 list_source_files 返回的值，可以一次给出多个。"
-                "不填时处理资料目录里的全部文件"
+                "用户要求全部入库时不填，会处理资料目录里的全部文件"
             ),
         ] = None,
         force: Annotated[bool, Field(description="内容没有变化时也重新解析")] = False,
@@ -51,13 +52,15 @@ def create_server(pipeline: Pipeline) -> FastMCP:
         提交后直接告诉用户正在处理，不要在同一轮里等待或反复查询进度。
         内容没有变化的文件会自动跳过，重新入库同名文件会替换它原来的内容。
         """
-        names = list(dict.fromkeys(file_names or pipeline.files()))
+        available = pipeline.files()
+        names = list(dict.fromkeys(file_names or available))
         if not names:
             return failure("NO_FILES", "资料目录里没有 PDF 或 Docx 文件")
         files, rejected = [], []
         for name in names:
             try:
-                files.append(pipeline.submit(name, force=force).snapshot())
+                actual = match_name(name, available) or name
+                files.append(pipeline.submit(actual, force=force).snapshot())
             except FileRejected as error:
                 rejected.append({"file_name": name, "status": "rejected", "message": str(error)})
         if not files:

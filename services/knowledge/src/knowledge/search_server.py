@@ -12,6 +12,7 @@ from pydantic import Field
 from . import config
 from .embedding import Embedder
 from .envelope import failure, success
+from .names import match_name
 from .store import KnowledgeStore
 
 log = logging.getLogger(__name__)
@@ -40,6 +41,11 @@ def create_server(store: KnowledgeStore, embedder: Embedder) -> FastMCP:
         score 越高越相关，但没有相关内容时也会返回最接近的片段，需要自行判断是否回答了问题。
         """
         try:
+            if file_name:
+                names = [item["file_name"] for item in await store.documents()]
+                file_name = match_name(file_name, names)
+                if file_name is None:
+                    return failure("DOCUMENT_NOT_FOUND", "知识库里没有这份文档，请核对文件名")
             hits = await store.search(await embedder.query(query), limit=top_k, file_name=file_name)
         except Exception:
             log.exception("检索失败")

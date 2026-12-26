@@ -11,6 +11,7 @@ from knowledge import config, ingest_server, search_server
 from knowledge.chunking import Chunk
 from knowledge.embedding import BATCH, Embedder
 from knowledge.mineru import ParseError, parse_file
+from knowledge.names import match_name
 from knowledge.pipeline import FileRejected, Pipeline
 from knowledge.store import KnowledgeStore
 from qdrant_client import AsyncQdrantClient
@@ -90,7 +91,9 @@ def test_ingest_then_search_through_both_servers(tmp_path):
         )
         assert found["source"]["tool"] == "search_knowledge" and len(found["source"]["ref_id"]) == 8
         other = await call(search, "search_knowledge", query="报销", file_name="别的.pdf")
-        assert other["data"]["passages"] == []
+        assert other["error"]["code"] == "DOCUMENT_NOT_FOUND"
+        spaced = await call(search, "search_knowledge", query="报销", file_name="手 册.PDF")
+        assert spaced["data"]["passages"]
         documents = await call(search, "list_documents")
         assert [(d["file_name"], d["chunks"]) for d in documents["data"]["documents"]] == [
             ("手册.pdf", 2)
@@ -118,6 +121,14 @@ def test_one_call_submits_every_file_and_status_shows_the_latest_job(tmp_path):
             assert all(item["message"].startswith(expected) for item in status["files"])
 
     asyncio.run(exercise())
+
+
+def test_names_match_loosely_only_when_unambiguous():
+    names = ["议题4+说明（草案）.pdf", "a b.pdf", "ab.pdf"]
+    assert match_name("议题 4+说明(草案).pdf", names) == names[0]
+    assert match_name("ab.pdf", names) == "ab.pdf"
+    assert match_name("a  b.pdf", names) is None
+    assert match_name("议题5.pdf", names) is None
 
 
 def test_reingest_skips_same_content_and_replaces_changed_content(tmp_path):
