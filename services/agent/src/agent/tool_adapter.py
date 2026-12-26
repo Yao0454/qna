@@ -117,22 +117,22 @@ def convert_result(result: CallToolResult) -> tuple[str, dict[str, Any]]:
         marked = [
             {
                 **{k: v for k, v in row.items() if k != "ref_id"},
-                "引用标记": f"[{n}](#{row['ref_id']})",
+                "引用标记": f"[{row['ref_id']}]",
             }
-            for n, row in enumerate(rows, 1)
+            for row in rows
         ]
         content = json.dumps({**envelope["data"], key: marked}, ensure_ascii=False, indent=2)
         content += NOT_FOUND_HINT + (
             "\n\n如果用到了这些内容，每个用到它的句子、列表项和表格后面都要写引用标记："
-            "事实出自哪一段，就把那一段的引用标记原样抄在后面，不要改动，也不要再套一层括号。"
+            "事实出自哪一段，就把那一段的引用标记原样抄在后面，八位编号要写全，不要换成 1、2 这样的序号。"
             "一句话用到几段就依次写几个，没有用到的段落不要引用。"
         )
     else:
         # *   小模型在长对话里容易漏写引用，把写法放在结果旁边。
         content += NOT_FOUND_HINT + (
             "\n\n如果用到了这条结果，每个用到它的句子、列表项和表格后面都要写引用标记，"
-            f"写法照抄，包括井号：[1](#{source['ref_id']})。"
-            f"例如：报销须在 30 天内提交 [1](#{source['ref_id']})。"
+            f"写法照抄：[{source['ref_id']}]。"
+            f"例如：报销须在 30 天内提交 [{source['ref_id']}]。"
         )
     return content, {"structured_content": result.structuredContent}
 

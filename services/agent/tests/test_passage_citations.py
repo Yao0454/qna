@@ -30,7 +30,7 @@ PASSAGES = [
 
 def test_the_model_sees_one_marker_per_passage():
     text = result(PASSAGES).text
-    assert '"引用标记": "[1](#aaaa1111)"' in text and '"引用标记": "[2](#bbbb2222)"' in text
+    assert '"引用标记": "[aaaa1111]"' in text and '"引用标记": "[bbbb2222]"' in text
     assert "99999999" not in text and "ref_id" not in text
 
 
@@ -55,7 +55,7 @@ def test_every_passage_becomes_its_own_citation():
 
 def test_an_empty_search_keeps_the_reference_of_the_whole_result():
     message = result([])
-    assert "[1](#99999999)" in message.text
+    assert "[99999999]" in message.text
     assert [d["ref_id"] for n, d in tool_events(message, CALL) if n == "citation"] == ["99999999"]
 
 

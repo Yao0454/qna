@@ -30,7 +30,7 @@ def test_only_earlier_read_only_results_are_hidden():
         HumanMessage("住宿标准"),
         ToolMessage("旧原文", name="search", tool_call_id="1"),
         ToolMessage("job_id=abc", name="ingest", tool_call_id="2"),
-        AIMessage("每晚 450 元 [1](#3fa9c01b)。见[官网](https://example.com)"),
+        AIMessage("每晚 450 元 [1](#3fa9c01b)[3fa9c01b]。见[官网](https://example.com)"),
         HumanMessage("年假呢"),
         ToolMessage("新原文", name="search", tool_call_id="3"),
     ]

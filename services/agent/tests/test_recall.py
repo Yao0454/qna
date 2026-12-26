@@ -18,7 +18,7 @@ def test_record_names_the_speaker_and_leaves_out_tool_results():
         HumanMessage("补卡多少钱"),
         AIMessage("", tool_calls=[LOOKUP]),
         ToolMessage("检索原文", tool_call_id="1"),
-        AIMessage("\n\n工本费 20 元 [1](#aaaa1111)。"),
+        AIMessage("\n\n工本费 20 元 [1](#aaaa1111)[bbbb2222]。"),
         HumanMessage("我上一句话是什么"),
     ]
     record = conversation_record(messages)

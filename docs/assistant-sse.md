@@ -25,7 +25,7 @@
 | `tool_call`、`tool_result` | 工具参数和结果，以 `call_id` 配对。 |
 | `citation` | 引用来源 `ref_id`，以及 `target` 中的标题、工具、来源和字段。检索结果每个片段一条，编号各不相同。 |
 | `progress_text` | 思考阶段的公开短摘要。同一 `id` 再次到达时原位更新。 |
-| `token` | 追加正文。正文中的 `[n](#ref_id)` 可打开对应引用，界面按引用到达的顺序重新编号。 |
+| `token` | 追加正文。正文中的 `[ref_id]` 或 `[n](#ref_id)` 可打开对应引用，界面按引用到达的顺序重新编号。 |
 | `token_reset` | 撤回此前的临时正文，保留进度和引用。 |
 | `done` | 正常结束。带 `thread_id` 时返回 `checkpoint_id`。 |
 | `error` | 显示 `message` 并终止本轮。 |
