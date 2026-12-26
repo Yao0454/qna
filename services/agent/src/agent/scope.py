@@ -5,13 +5,14 @@
 from __future__ import annotations
 
 import logging
-import re
 from collections.abc import Sequence
 from typing import Literal
 
 from langchain.tools import ToolRuntime
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import BaseTool, tool
+
+from .middleware import CITATION_LINK
 
 log = logging.getLogger(__name__)
 Reason = Literal["greeting", "emotional", "rewrite", "clarify", "recall", "out_of_scope"]
@@ -37,7 +38,6 @@ MAX_DOCUMENTS = 30
 # *   回顾对话时附上的轮数，以及每句话最多保留的字数。
 RECALL_TURNS = 6
 RECALL_LENGTH = 300
-CITATION = re.compile(r"\s*\[[^\]\n]*\]\(#[^)\s]*\)")
 
 
 def conversation_record(messages: Sequence) -> str:
@@ -53,7 +53,7 @@ def conversation_record(messages: Sequence) -> str:
             speaker = "你"
         else:
             continue
-        text = " ".join(CITATION.sub("", item.text).split()) or "（没有文字）"
+        text = " ".join(CITATION_LINK.sub("", item.text).split()) or "（没有文字）"
         if len(text) > RECALL_LENGTH:
             text = text[:RECALL_LENGTH] + "……"
         lines.append(f"{speaker}：{text}")

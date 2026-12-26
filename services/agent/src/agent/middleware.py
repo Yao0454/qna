@@ -40,7 +40,8 @@ SUMMARY_INSTRUCTIONS = (
     "准确保留必要的数值、单位、数据来源、ref_id 及工具报错，标明缺失的依据。"
     "保留不同对象之间的归属关系，仅总结已有事实。历史引用须回到原始工具结果核实。"
 )
-CITATION_LINK = re.compile(r"\s*\[[^\]\n]*\]\(#[0-9a-f]{8}\)")
+# *   引用标记有 [编号] 和 [序号](#编号) 两种写法。
+CITATION_LINK = re.compile(r"\s*\[[^\]\n]*\]\(#[^)\s]*\)|\s*\[[0-9a-f]{8}\](?!\()")
 REFERENCE = re.compile(r"(?<![0-9a-zA-Z])[0-9a-f]{8}(?![0-9a-zA-Z])")
 
 
