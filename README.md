@@ -53,7 +53,7 @@ pnpm dev
 | `start-backend.sh` | 智能体后端 | `:28766` |
 | `start-frontend.sh` | 前端 | `:5173` |
 
-端口、模型目录、镜像版本等默认值在 `scripts/env.sh`，在根目录 `.env` 里覆盖。先启动 vLLM 再启动 MinerU，两者共用显存。两个 MCP 服务都启动后智能体才能对话。
+端口、模型目录、镜像版本等默认值在 `scripts/env.sh`，在根目录 `.env` 里覆盖。MinerU 默认用 CPU 解析，不占显存。两个 MCP 服务都启动后智能体才能对话。
 
 待入库的 PDF 和 Docx 放在 `data/documents/`，然后在对话里要求入库。细节见 [services/knowledge](services/knowledge/README.md)。
 
