@@ -3,7 +3,7 @@ import type { Citation, EvidenceField } from './types';
 export interface EvidenceCardData {
   key: string;
   ref: string;
-  index: number;      // 列表内连续编号 1, 2, 3...
+  index: number;      // 与正文 [n] 相同的引用编号
   fullTitle: string;  // 含扩展名的完整标题（用于悬停提示）
   title: string;      // 去掉 .pdf/.html 等后缀的展示标题
   ext: string | null; // PDF / DOCX / HTML ...
@@ -152,9 +152,10 @@ export function buildEvidenceModel(citations: Citation[] | undefined): EvidenceM
     if (q && !queries.includes(q)) queries.push(q);
   };
 
-  const rawCards: { ref: string; rawDoc: string; fallbackTitle: string; section: string; page: string | null; body: string }[] = [];
+  const rawCards: { index: number; ref: string; rawDoc: string; fallbackTitle: string; section: string; page: string | null; body: string }[] = [];
 
-  (citations ?? []).forEach(item => {
+  (citations ?? []).forEach((item, position) => {
+    const index = position + 1;
     const fields = item.fields ?? [];
     for (const f of fields) if (QUERY_LABELS.has(f.label) || f.path === 'query') pushQuery(f.value);
 
@@ -187,6 +188,7 @@ export function buildEvidenceModel(citations: Citation[] | undefined): EvidenceM
       }
       if (!rawDoc && !section && !body) return;
       rawCards.push({
+        index,
         ref: item.ref,
         rawDoc,
         fallbackTitle: cleanMetaText(item.title || '参考来源'),
@@ -203,6 +205,7 @@ export function buildEvidenceModel(citations: Citation[] | undefined): EvidenceM
       consume(singles);
     } else {
       rawCards.push({
+        index,
         ref: item.ref,
         rawDoc: '',
         fallbackTitle: cleanMetaText(item.title || '参考来源'),
@@ -219,7 +222,7 @@ export function buildEvidenceModel(citations: Citation[] | undefined): EvidenceM
     return {
       key: `${r.ref}-${i}`,
       ref: r.ref,
-      index: i + 1,
+      index: r.index,
       fullTitle,
       title: stem || fullTitle,
       ext,

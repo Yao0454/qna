@@ -33,7 +33,9 @@
 }
 ```
 
-该结构须出现在 MCP 的 `structuredContent` 中。使用 Python SDK 的 FastMCP 时，返回类型要写成 `dict[str, Any]`，只写 `dict` 不会生成结构化结果。`ref_id` 是八位小写十六进制。失败时返回 `{"error": {"code": "", "message": "", "retryable": false}}`。
+该结构须出现在 MCP 的 `structuredContent` 中。使用 Python SDK 的 FastMCP 时，返回类型要写成 `dict[str, Any]`，只写 `dict` 不会生成结构化结果。`ref_id` 是八位小写十六进制。
+
+`data` 里的列表如果每行都带有自己的 `ref_id`（例如 `search_knowledge` 的 `passages`），每行会单独成为一条引用，`source.ref_id` 不再展示。失败时返回 `{"error": {"code": "", "message": "", "retryable": false}}`。
 
 可选的登记位置：
 

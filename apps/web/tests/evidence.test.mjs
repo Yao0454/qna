@@ -50,7 +50,8 @@ test('buildEvidenceModel returns independent cards with stripped extension and n
   ]);
   assert.deepEqual(model.queries, ['校园卡丢失补办流程']);
   assert.equal(model.cards.length, 2);
-  assert.deepEqual(model.cards.map(c => c.index), [1, 2]);
+  // 旧对话里几个片段共用一个引用，编号与正文的 [1] 一致
+  assert.deepEqual(model.cards.map(c => c.index), [1, 1]);
   assert.equal(model.cards[0].title, '校园卡使用手册');
   assert.equal(model.cards[0].fullTitle, '校园卡使用手册.pdf');
   assert.equal(model.cards[0].ext, 'PDF');
@@ -59,4 +60,23 @@ test('buildEvidenceModel returns independent cards with stripped extension and n
   assert.equal(model.cards[1].ext, 'HTML');
   assert.equal(model.cards[1].page, null);
   assert.equal(model.cards[1].title, '常见问题解答');
+});
+
+test('each cited passage keeps its own number and reference', () => {
+  const passage = (ref, name, text) => ({
+    ref, title: '知识库原文', tool: 'search_knowledge', detail: '本地知识库',
+    fields: [
+      { path: 'file_name', label: '文档', value: name, unit: '' },
+      { path: 'page', label: '页码', value: 14, unit: '' },
+      { path: 'text', label: '原文', value: text, unit: '' },
+      { path: 'query', label: '检索内容', value: '补卡费用', unit: '' },
+    ],
+  });
+  const model = api.buildEvidenceModel([
+    passage('aaaa1111', '办法.pdf', '工本费 20 元。'), passage('bbbb2222', '办法.pdf', '卡片作废。'),
+  ]);
+  assert.deepEqual(model.queries, ['补卡费用']);
+  assert.deepEqual(model.cards.map(c => [c.index, c.ref, c.title, c.page, c.body]), [
+    [1, 'aaaa1111', '办法', '14', '工本费 20 元。'], [2, 'bbbb2222', '办法', '14', '卡片作废。'],
+  ]);
 });

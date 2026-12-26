@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.graph.state import CompiledStateGraph
 
 from .activity import Activity, Event
-from .tool_adapter import tool_envelope, tool_evidence_source
+from .tool_adapter import evidence_rows, tool_envelope, tool_evidence_source
 
 # 为 MCP 工具登记证据卡片的标题和字段：{工具名: (标题, ((数据路径, 标签, 单位), ...))}。
 # 没有登记的工具使用工具名作为标题，字段列表为空。
@@ -58,6 +58,10 @@ def evidence_fields(tool: str, data: dict) -> list[dict]:
         if isinstance(rows, list):
             for index in range(len(rows)):
                 paths.extend((f"{key}.{index}.{col}", label, unit) for col, label, unit in columns)
+    return read_fields(data, paths)
+
+
+def read_fields(data: dict, paths: Sequence[tuple[str, str, str]]) -> list[dict]:
     fields = []
     for path, label, unit in paths:
         value = data
@@ -74,6 +78,23 @@ def evidence_fields(tool: str, data: dict) -> list[dict]:
     return fields
 
 
+def citations(tool: str, title: str, source: dict, data: dict) -> list[dict]:
+    """一次工具结果对应的引用。各行自带编号时每行一条，否则整个结果一条。"""
+
+    def citation(ref: str, fields: list[dict]) -> dict:
+        target = {"title": title, "tool": tool, "detail": source["datasource"], "fields": fields}
+        return {"ref_id": ref, "kind": "tool", "target": target}
+
+    found = evidence_rows(data)
+    if found is None:
+        return [citation(source["ref_id"], evidence_fields(tool, data))]
+    key, rows = found
+    row_key, columns = ROW_FIELDS.get(tool, ("", ()))
+    columns = columns if row_key == key else ()
+    shared = read_fields(data, TOOL_DISPLAY.get(tool, (tool, ()))[1])
+    return [citation(row["ref_id"], read_fields(row, columns) + shared) for row in rows]
+
+
 def tool_events(message: ToolMessage, call: dict) -> Iterator[Event]:
     name = call["name"]
     ref = message.tool_call_id
@@ -83,14 +104,12 @@ def tool_events(message: ToolMessage, call: dict) -> Iterator[Event]:
     error = envelope.get("error")
     data = envelope.get("data")
     if source is not None:
-        yield "tool_result", {"call_id": ref, "summary": title, "source": source}
-        target = {
-            "title": title,
-            "tool": name,
-            "detail": source["datasource"],
-            "fields": evidence_fields(name, data),
-        }
-        yield "citation", {"ref_id": source["ref_id"], "kind": "tool", "target": target}
+        cited = citations(name, title, source, data)
+        # *   处理过程里的“查看证据”打开这次结果的第一条引用。
+        opened = {**source, "ref_id": cited[0]["ref_id"]}
+        yield "tool_result", {"call_id": ref, "summary": title, "source": opened}
+        for citation in cited:
+            yield "citation", citation
     else:
         error = error if isinstance(error, dict) else {}
         yield (

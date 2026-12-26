@@ -156,4 +156,7 @@ class KnowledgeStore:
             limit=limit,
             with_payload=True,
         )
-        return [{**point.payload, "score": round(point.score, 4)} for point in result.points]
+        return [
+            {**point.payload, "id": str(point.id), "score": round(point.score, 4)}
+            for point in result.points
+        ]

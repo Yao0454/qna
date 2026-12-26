@@ -25,6 +25,8 @@ export function reportText(text: string, citations: Citation[]) {
   ) : text;
   return labelled
     .replace(/\[([a-f0-9]{8})\]\(#ref_id\)/g, references)
+    // 序号以引用列表为准，模型自己写的数字可能与证据面板对不上
+    .replace(/\[\d+\]\(#([a-f0-9]{8})\)/g, references)
     // 模型偶尔漏写井号：[1](aabb1234)
     .replace(/\[[^\]\n]*\]\(([a-f0-9]{8})\)/g, references)
     .replace(/\[([a-f0-9]{8}(?:[、，,\s]+[a-f0-9]{8})+)\](?!\()/g, references)

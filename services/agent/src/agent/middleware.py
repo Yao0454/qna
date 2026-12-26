@@ -32,7 +32,7 @@ from openai import APIConnectionError, APIStatusError
 
 from .backend import backend
 from .subagents import preserve_task_evidence
-from .tool_adapter import tool_envelope
+from .tool_adapter import evidence_rows, tool_envelope
 
 log = logging.getLogger(__name__)
 SUMMARY_INSTRUCTIONS = (
@@ -301,7 +301,9 @@ class CitationValidationMiddleware(AgentMiddleware):
                 and isinstance(source.get("ref_id"), str)
                 and REFERENCE.fullmatch(source["ref_id"])
             ):
-                refs.add(source["ref_id"])
+                found = evidence_rows(envelope["data"])
+                rows = found[1] if found else [source]
+                refs.update(row["ref_id"] for row in rows)
         return refs
 
     def correction(self, response: ModelResponse, refs: set[str]) -> str | None:

@@ -53,6 +53,8 @@ def create_server(store: KnowledgeStore, embedder: Embedder) -> FastMCP:
             return failure("SEARCH_UNAVAILABLE", "知识库检索暂时不可用", retryable=True)
         passages = [
             {
+                # *   取自片段自身的编号，重复检索到同一段时引用编号不变。
+                "ref_id": hit["id"][:8],
                 "file_name": hit["file_name"],
                 # Word 和网页没有固定页码，不返回以免误导。
                 **(

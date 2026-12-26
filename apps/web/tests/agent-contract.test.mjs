@@ -236,5 +236,6 @@ test('links parenthesized source IDs to their own evidence and preserves Markdow
   const citations = [{ ref: 'aabb1234' }, { ref: '001122ee' }];
   assert.equal(reportText('说法（001122ee、aabb1234）。[1](#aabb1234) [001122ee](#ref_id)', citations),
     '说法[2](#001122ee)[1](#aabb1234)。[1](#aabb1234) [2](#001122ee)');
+  assert.equal(reportText('作废[1](#001122ee)，[1](#deadbeef)', citations), '作废[2](#001122ee)，[1](#deadbeef)');
   assert.equal(reportText('工本费 20 元[1](001122ee)，见[链接](deadbeef)', citations), '工本费 20 元[2](#001122ee)，见[链接](deadbeef)');
 });

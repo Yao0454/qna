@@ -3,6 +3,7 @@
 import asyncio
 import io
 import json
+import re
 import zipfile
 
 import httpx
@@ -90,6 +91,10 @@ def test_ingest_then_search_through_both_servers(tmp_path):
             "费用",
         )
         assert found["source"]["tool"] == "search_knowledge" and len(found["source"]["ref_id"]) == 8
+        both = (await call(search, "search_knowledge", query="报销"))["data"]["passages"]
+        assert len({item["ref_id"] for item in both}) == len(both) == 2
+        assert re.fullmatch(r"[0-9a-f]{8}", passage["ref_id"])
+        assert passage["ref_id"] in {item["ref_id"] for item in both}
         other = await call(search, "search_knowledge", query="报销", file_name="别的.pdf")
         assert other["error"]["code"] == "DOCUMENT_NOT_FOUND"
         spaced = await call(search, "search_knowledge", query="报销", file_name="手 册.PDF")

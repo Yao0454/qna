@@ -1,5 +1,6 @@
 """管理本地 MCP 会话，并将 MCP 工具适配到 LangChain。"""
 
+import json
 import os
 import re
 from collections.abc import AsyncGenerator, Sequence
@@ -33,6 +34,27 @@ NOT_FOUND_HINT = (
 )
 
 
+# *   引用编号是八位小写十六进制。
+REF_ID = re.compile(r"[0-9a-f]{8}")
+
+
+def evidence_rows(data: Any) -> tuple[str, list[dict[str, Any]]] | None:
+    """找出自带引用编号的列表，返回它的键和各行。没有时整个结果共用一个编号。"""
+    for key, rows in data.items() if isinstance(data, dict) else ():
+        if (
+            isinstance(rows, list)
+            and rows
+            and all(
+                isinstance(row, dict)
+                and isinstance(row.get("ref_id"), str)
+                and REF_ID.fullmatch(row["ref_id"])
+                for row in rows
+            )
+        ):
+            return key, rows
+    return None
+
+
 def tool_envelope(message: ToolMessage) -> dict[str, Any]:
     artifact = message.artifact if isinstance(message.artifact, dict) else {}
     envelope = artifact.get("structured_content")
@@ -48,7 +70,7 @@ def tool_evidence_source(message: ToolMessage, call: dict) -> dict[str, Any] | N
         and isinstance(source, dict)
         and source.get("tool") == call["name"]
         and isinstance(source.get("ref_id"), str)
-        and re.fullmatch(r"[0-9a-f]{8}", source["ref_id"])
+        and REF_ID.fullmatch(source["ref_id"])
         and isinstance(source.get("datasource"), str)
         and isinstance(envelope.get("data"), dict)
     ):
@@ -85,8 +107,24 @@ def convert_result(result: CallToolResult) -> tuple[str, dict[str, Any]]:
     content = "\n".join(parts)
     if result.isError:
         raise ToolException(content or "MCP 工具执行失败")
-    source = (result.structuredContent or {}).get("source")
-    if isinstance(source, dict) and source.get("ref_id"):
+    envelope = result.structuredContent or {}
+    source = envelope.get("source")
+    if not isinstance(source, dict) or not source.get("ref_id"):
+        return content, {"structured_content": result.structuredContent}
+    if found := evidence_rows(envelope.get("data")):
+        # *   每段原文带上自己的引用标记，模型照抄即可。不给出整个结果的编号，免得用错。
+        key, rows = found
+        marked = [
+            {**{k: v for k, v in row.items() if k != "ref_id"}, "cite": f"[{n}](#{row['ref_id']})"}
+            for n, row in enumerate(rows, 1)
+        ]
+        content = json.dumps({**envelope["data"], key: marked}, ensure_ascii=False, indent=2)
+        content += NOT_FOUND_HINT + (
+            "\n\n如果用到了这些内容，每个用到它的句子、列表项和表格后面都要写引用标记："
+            "事实出自哪一段，就照抄那一段 cite 里的完整标记，包括方括号和井号。"
+            "一句话用到几段就依次写几个，没有用到的段落不要引用。"
+        )
+    else:
         # *   小模型在长对话里容易漏写引用，把写法放在结果旁边。
         content += NOT_FOUND_HINT + (
             "\n\n如果用到了这条结果，每个用到它的句子、列表项和表格后面都要写引用标记，"
