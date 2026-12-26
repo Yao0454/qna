@@ -1,7 +1,8 @@
-"""入库 MCP 服务：把资料目录里的 PDF 和 Docx 送进知识库。"""
+"""入库 MCP 服务：把资料目录里的 PDF 和 Docx 送进知识库，并自动跟随目录变化。"""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Annotated, Any
 
@@ -15,6 +16,7 @@ from .envelope import failure, success
 from .names import match_name
 from .pipeline import FileRejected, Pipeline
 from .store import KnowledgeStore
+from .sync import DirectorySync
 
 log = logging.getLogger(__name__)
 DATASOURCE = "资料入库"
@@ -26,7 +28,10 @@ def create_server(pipeline: Pipeline) -> FastMCP:
 
     @server.tool(annotations=READ_ONLY)
     async def list_source_files() -> dict[str, Any]:
-        """列出资料目录里的 PDF 和 Docx 文件，并标明是否已经入库。"""
+        """列出资料目录里的 PDF 和 Docx 文件，并标明是否已经入库。
+
+        目录里新增和修改的文件会自动入库，不需要逐个提交。
+        """
         try:
             indexed = {item["file_name"] for item in await pipeline.store.documents()}
         except Exception:
@@ -48,6 +53,7 @@ def create_server(pipeline: Pipeline) -> FastMCP:
     ) -> dict[str, Any]:
         """把 PDF 或 Docx 解析、切片、向量化后写入知识库。仅在用户要求入库时使用。
 
+        目录里的文件平时会自动入库，这个工具用于立即处理、重试失败的文件或强制重新解析。
         多个文件放在同一次调用里提交。处理在后台进行并立即返回，大文件要几分钟。
         提交后直接告诉用户正在处理，不要在同一轮里等待或反复查询进度。
         内容没有变化的文件会自动跳过，重新入库同名文件会替换它原来的内容。
@@ -93,8 +99,18 @@ def create_server(pipeline: Pipeline) -> FastMCP:
     return server
 
 
+async def serve(server: FastMCP, sync: DirectorySync, seconds: float) -> None:
+    """自动同步和 MCP 服务在同一个进程里运行，共用任务队列。"""
+    task = asyncio.create_task(sync.run(seconds)) if seconds > 0 else None
+    try:
+        await server.run_streamable_http_async()
+    finally:
+        if task:
+            task.cancel()
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     config.DOCS_DIR.mkdir(parents=True, exist_ok=True)
     pipeline = Pipeline(config.DOCS_DIR, store=KnowledgeStore(), embedder=Embedder())
-    create_server(pipeline).run(transport="streamable-http")
+    asyncio.run(serve(create_server(pipeline), DirectorySync(pipeline), config.SYNC_SECONDS))

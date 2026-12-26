@@ -99,6 +99,13 @@ class KnowledgeStore:
             self.name, points_selector=models.FilterSelector(filter=stale), wait=True
         )
 
+    async def delete(self, file_name: str) -> None:
+        """删除一份文档的全部文本块。"""
+        condition = models.Filter(must=[_match("file_name", file_name)])
+        await self.client.delete(
+            self.name, points_selector=models.FilterSelector(filter=condition), wait=True
+        )
+
     async def complete(self, file_name: str, version: str) -> int:
         """返回这个版本已完整入库的块数；没有入库或只写了一部分时返回 0。"""
         if not await self.ready():

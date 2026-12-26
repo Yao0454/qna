@@ -23,5 +23,8 @@ COLLECTION = os.environ.get("QNA_COLLECTION") or "knowledge"
 # *   待入库文件的目录。入库工具只能读取这个目录里的文件。
 DOCS_DIR = Path(os.environ.get("QNA_DOCS_DIR") or "data/documents").expanduser()
 
+# *   每隔多少秒让知识库跟随资料目录更新一次，0 表示关闭自动同步。
+SYNC_SECONDS = float(os.environ.get("QNA_SYNC_SECONDS") or 10)
+
 SEARCH_PORT = int(os.environ.get("QNA_SEARCH_PORT") or 8765)
 INGEST_PORT = int(os.environ.get("QNA_INGEST_PORT") or 8766)

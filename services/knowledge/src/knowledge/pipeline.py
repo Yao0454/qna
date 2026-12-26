@@ -104,9 +104,8 @@ class Pipeline:
         """登记任务并立即返回。同一份文件还在处理时返回原来的任务。"""
         path = self.resolve(file_name)
         name = path.relative_to(self.docs_dir.resolve()).as_posix()
-        for job in self.jobs.values():
-            if job.file_name == name and not job.finished:
-                return job
+        if job := self.active(name):
+            return job
         for old in [job.job_id for job in self.jobs.values() if job.finished]:
             if len(self.jobs) < MAX_JOBS:
                 break
@@ -117,6 +116,11 @@ class Pipeline:
         self.tasks[job.job_id] = task
         task.add_done_callback(lambda _: self.tasks.pop(job.job_id, None))
         return job
+
+    def active(self, name: str) -> Job | None:
+        """这个文件正在排队或处理的任务。"""
+        jobs = (job for job in self.jobs.values() if job.file_name == name and not job.finished)
+        return next(jobs, None)
 
     def latest_jobs(self) -> list[Job]:
         """每个文件最近一次的任务。"""
