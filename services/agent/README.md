@@ -3,26 +3,25 @@
 | 模块 | 职责 |
 |---|---|
 | `server.py` | HTTP 与 SSE 接口 |
-| `turn_runner.py`、`interrupt.py` | 每轮请求的持久化、断线重放、停止和模式确认 |
-| `router.py` | 意图识别与澄清 |
+| `turn_runner.py` | 每轮请求的持久化、断线重放和停止 |
+| `scope.py` | 服务范围：每轮先查知识库，或说明为什么不用查 |
 | `main.py` | 打开 MCP 会话和数据库，恢复历史分支 |
-| `assemble.py` | 按模式选择模型、提示词、工具、技能和子代理，组装成图 |
+| `assemble.py` | 把模型、提示词、工具、技能和子代理组装成图 |
 | `subagents.py` | 专职子代理的登记与调用上限 |
 | `middleware.py` | 引用校验、重试、缓存、摘要等中间件 |
 | `tool_adapter.py` | 把 MCP 工具转换为 LangChain 工具 |
 | `events.py`、`activity.py` | 把图的运行过程转换为界面事件 |
 | `memory.py`、`store.py`、`check.py` | 长期偏好与会话检查点 |
 
-## 模式
+## 服务范围
 
-- `default`：日常交流和直接查询。识别到知识库问题时，会询问是否切换到问答模式；前端可开启自动路由。
-- `qa`：知识库问答。
+只回答与知识库内容有关的问题。每轮第一步强制调用工具：要么查询知识库，要么调用 `reply_without_lookup` 说明原因（问候、改写上一条回答、需要澄清、超出范围），再按它返回的提示回复。资料里查不到时只说明未找到，不用外部知识补充。
 
-提示词在 `prompt/`，技能在 `skills/<模式>/`，采用 [Agent Skills](https://agentskills.io/home) 格式，固定规则在 `memory/AGENTS.md`。
+范围写在 `prompt/assistant.md` 和 `scope.py`，两处要一起改。技能在 `skills/`，采用 [Agent Skills](https://agentskills.io/home) 格式，固定规则在 `memory/AGENTS.md`。
 
 ## 接入工具
 
-`QNA_MCP_URL` 里可以写多个 MCP 服务，用逗号分隔，工具名不能重复。任何一个连不上，对话都会报错。它们提供的工具会自动开放给两种模式。工具按下面的结构返回，结果才会成为可点击的引用：
+`QNA_MCP_URL` 里可以写多个 MCP 服务，用逗号分隔，工具名不能重复。任何一个连不上，对话都会报错。它们提供的工具会自动开放给智能体。工具按下面的结构返回，结果才会成为可点击的引用：
 
 ```json
 {
@@ -36,6 +35,6 @@
 可选的登记位置：
 
 - `events.py` 的 `TOOL_DISPLAY`、`ROW_FIELDS`：引用卡片的标题和字段。
-- `assemble.py` 的 `PARENT_DATA_TOOLS`：限制某个模式可直接调用的工具。
+- `assemble.py` 的 `PARENT_DATA_TOOLS`：限制智能体可直接调用的工具。
 - `subagents.py` 的 `SUBAGENT_DEFINITIONS`：专职子代理。
 - 前端 `apps/web/src/display.ts` 的 `TOOL_LABELS`：处理过程中显示的工具名称。

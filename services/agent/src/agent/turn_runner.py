@@ -1,4 +1,4 @@
-"""保存工作台每轮请求、路由决定和 SSE 事件，让订阅与后台执行各自独立。"""
+"""保存工作台每轮请求和 SSE 事件，让订阅与后台执行各自独立。"""
 
 from __future__ import annotations
 
@@ -11,33 +11,25 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from .interrupt import resolve_route, wait_for_route
-
 Payload = dict[str, Any]
 log = logging.getLogger(__name__)
 
 
 class RunContext:
-    def __init__(self, manager: TurnRunner, run_id: str, restored_offer: str | None):
+    def __init__(self, manager: TurnRunner, run_id: str):
         self.manager = manager
         self.run_id = run_id
-        self.restored_offer = restored_offer
 
     def emit(self, name: str, payload: Payload) -> None:
-        if self.restored_offer is None:
-            self.manager._emit(self.run_id, name, payload)
-
-    async def offer(self, mode: str) -> str:
-        return await wait_for_route(self, mode)
+        self.manager._emit(self.run_id, name, payload)
 
 
 Worker = Callable[[Payload, RunContext], Awaitable[None]]
 
 
 class TurnRunner:
-    def __init__(self, db_path: Path, *, timeout: float = 30):
+    def __init__(self, db_path: Path):
         self.path = Path(db_path)
-        self.timeout = timeout
         self._db: sqlite3.Connection | None = None
         self._lock = None
         self.tasks: dict[str, asyncio.Task] = {}
@@ -57,8 +49,7 @@ class TurnRunner:
                     PRAGMA journal_mode=WAL;
                     PRAGMA synchronous=NORMAL;
                     CREATE TABLE IF NOT EXISTS runs (
-                        id TEXT PRIMARY KEY, request TEXT NOT NULL, phase TEXT NOT NULL,
-                        offer TEXT, deadline REAL, choice TEXT
+                        id TEXT PRIMARY KEY, request TEXT NOT NULL, phase TEXT NOT NULL
                     );
                     CREATE TABLE IF NOT EXISTS events (
                         seq INTEGER PRIMARY KEY, run_id TEXT NOT NULL,
@@ -105,21 +96,17 @@ class TurnRunner:
                 self.db.execute("UPDATE runs SET phase='terminal' WHERE id=?", (run_id,))
         self._notify(run_id)
 
-    async def decide(self, run_id: str, choice: str) -> Payload:
-        if choice == "stop":
-            row = self._row(run_id)
-            if row["phase"] != "terminal":
-                self._emit(run_id, "error", {"code": "STOPPED", "message": "本轮已停止。"})
-                task = self.tasks.pop(run_id, None)
-                if task:
-                    task.cancel()
-            return {"status": "terminal"}
-        return resolve_route(self, run_id, choice)
+    def stop(self, run_id: str) -> None:
+        if self._row(run_id)["phase"] == "terminal":
+            return
+        self._emit(run_id, "error", {"code": "STOPPED", "message": "本轮已停止。"})
+        if task := self.tasks.pop(run_id, None):
+            task.cancel()
 
-    def _start(self, run_id: str, request: Payload, worker: Worker, offer: str | None) -> None:
+    def _start(self, run_id: str, request: Payload, worker: Worker) -> None:
         async def run():
             try:
-                await worker(request, RunContext(self, run_id, offer))
+                await worker(request, RunContext(self, run_id))
                 if self._row(run_id)["phase"] != "terminal":
                     raise RuntimeError("后台执行没有产生终止事件")
             except Exception:
@@ -140,7 +127,7 @@ class TurnRunner:
                 (run_id, encoded),
             ).rowcount
         if inserted:
-            self._start(run_id, request_dict, worker, None)
+            self._start(run_id, request_dict, worker)
         elif self._row(run_id)["request"] != encoded:
             raise ValueError("运行编号已用于另一请求")
 
@@ -161,18 +148,12 @@ class TurnRunner:
                 return
             await self._signal(run_id).wait()
 
-    async def recover(self, worker: Worker) -> None:
-        rows = self.db.execute("SELECT * FROM runs WHERE phase!='terminal'").fetchall()
-        for row in rows:
-            run_id = row["id"]
-            if run_id in self.tasks:
-                continue
-            if row["phase"] in {"waiting", "chosen"}:
-                self._start(run_id, json.loads(row["request"]), worker, row["offer"])
-            else:
-                self._emit(
-                    run_id, "error", {"code": "RUN_INTERRUPTED", "message": "服务已重启，请重试。"}
-                )
+    def recover(self) -> None:
+        """服务重启后，把没有跑完的请求标为中断，由用户重试。"""
+        for row in self.db.execute("SELECT id FROM runs WHERE phase!='terminal'").fetchall():
+            self._emit(
+                row["id"], "error", {"code": "RUN_INTERRUPTED", "message": "服务已重启，请重试。"}
+            )
 
     async def shutdown(self) -> None:
         tasks = list(self.tasks.values())

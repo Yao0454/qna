@@ -1,4 +1,4 @@
-import { isChatMode, type Session, type Turn } from './types';
+import type { Session, Turn } from './types';
 
 const HISTORY_KEY = 'qna.history.v1';
 
@@ -28,7 +28,7 @@ export function loadHistory(): History {
       const turns = (entry.turns as unknown[]).filter(isTurn).map(turn =>
         turn.pending && !(typeof turn.runId === 'string' && /^[a-f0-9]{32}$/.test(turn.runId))
           ? { ...turn, pending: false, stopped: true } : turn);
-      if (turns.length) sessions.push({ id: entry.id, title: entry.title, ...(isChatMode(entry.selectedMode) ? { selectedMode: entry.selectedMode } : {}), turns });
+      if (turns.length) sessions.push({ id: entry.id, title: entry.title, turns });
     }
     const active = typeof stored.active === 'string' && sessions.some(s => s.id === stored.active)
       ? stored.active : null;

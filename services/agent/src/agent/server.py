@@ -17,12 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from .activity import stream_with_activity
 from .events import graph_events
 from .images import IMAGE_PROMPT, ChatImage
-from .main import (
-    DATA_DIR,
-    open_agent_for_user,
-    route_turn,
-    save_clarification,
-)
+from .main import DATA_DIR, open_agent
 from .model import summarize_reasoning
 from .turn_runner import TurnRunner
 
@@ -33,7 +28,7 @@ log = logging.getLogger(__name__)
 async def lifespan(application):
     manager = TurnRunner(DATA_DIR / "assistant-runs.sqlite3")
     application.state.runs = manager
-    await manager.recover(execute_run)
+    manager.recover()
     try:
         yield
     finally:
@@ -41,7 +36,6 @@ async def lifespan(application):
 
 
 app = FastAPI(title="QnA Agent", docs_url=None, redoc_url=None, lifespan=lifespan)
-Mode = Literal["default", "qa"]
 MessageText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
 ]
@@ -71,9 +65,6 @@ class ChatMessage(BaseModel):
 class AssistantRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     messages: list[ChatMessage] = Field(min_length=1, max_length=13)
-    mode: Mode = "default"
-    auto_route: bool = False
-    retry_mode: Mode | None = None
     run_id: ThreadId | None = None
     thread_id: ThreadId | None = None
     checkpoint_id: CheckpointId | None = None
@@ -107,14 +98,13 @@ def stream_response(events, trace):
     )
 
 
-async def answer_events(request, trace, *, turn_mode=None, started=None):
+async def answer_events(request, trace, *, started=None):
     messages = [m.model_dump() for m in request.messages]
     if started is None:
         started = monotonic()
         yield "message_start", start_event(trace, request)
     checkpoint_id = None
     parent = (request.checkpoint_id or EMPTY_CHECKPOINT) if request.thread_id else None
-    options = {"turn_mode": turn_mode} if turn_mode else {}
     if request.image:
         image_input = image_mode()
         if is_image_only(request) and image_input == "text_only":
@@ -131,8 +121,8 @@ async def answer_events(request, trace, *, turn_mode=None, started=None):
         messages[-1]["content"] = request.image.user_content(messages[-1]["content"], image_input)
 
     async def run():
-        async with open_agent_for_user(
-            thread_id=request.thread_id, persist_history=request.thread_id is not None, **options
+        async with open_agent(
+            thread_id=request.thread_id, persist_history=request.thread_id is not None
         ) as graph:
             if request.checkpoint_id:
                 snapshot = await graph.aget_state(
@@ -195,37 +185,7 @@ async def execute_run(data, ctx):
     request = AssistantRequest.model_validate(data)
     started = monotonic()
     ctx.emit("message_start", start_event(request.run_id, request))
-    mode = request.retry_mode or request.mode
-    if ctx.restored_offer:
-        mode = await ctx.offer(ctx.restored_offer)
-    elif mode == "default" and request.retry_mode is None and not is_image_only(request):
-        messages = [m.model_dump() for m in request.messages]
-        route = await route_turn(
-            messages,
-            thread_id=request.thread_id,
-            checkpoint_id=request.checkpoint_id,
-        )
-        decision = route.decision
-        if decision.needs_clarification:
-            question = decision.clarification_question
-            done = {"message_id": request.run_id}
-            if request.thread_id:
-                done["checkpoint_id"] = await save_clarification(
-                    messages,
-                    question,
-                    thread_id=request.thread_id,
-                    checkpoint_id=request.checkpoint_id,
-                )
-            ctx.emit("mode_selected", {"mode": "default"})
-            ctx.emit("token", {"text": question})
-            ctx.emit("done", done)
-            return
-        if decision.intent == "qa":
-            mode = decision.intent if request.auto_route else await ctx.offer(decision.intent)
-    ctx.emit("mode_selected", {"mode": mode})
-    async with aclosing(
-        answer_events(request, request.run_id, turn_mode=mode, started=started)
-    ) as events:
+    async with aclosing(answer_events(request, request.run_id, started=started)) as events:
         async for name, payload in events:
             ctx.emit(name, payload)
 
@@ -233,8 +193,6 @@ async def execute_run(data, ctx):
 @app.post("/api/assistant")
 async def assistant(request: AssistantRequest):
     if request.run_id is None:
-        if request.mode != "default" or request.auto_route or request.retry_mode is not None:
-            raise HTTPException(422, "选择模式需要 run_id")
         trace = uuid4().hex
         return stream_response(answer_events(request, trace), trace)
     manager = app.state.runs
@@ -252,15 +210,10 @@ async def resume(run_id: ThreadId):
     return stream_response(app.state.runs.stream(run_id), run_id)
 
 
-class RoutingChoice(BaseModel):
-    choice: Literal["continue", "stay", "stop"]
-
-
-@app.post("/api/assistant/runs/{run_id}/decision")
-async def decide(run_id: ThreadId, decision: RoutingChoice):
+@app.post("/api/assistant/runs/{run_id}/stop")
+async def stop(run_id: ThreadId):
     try:
-        return await app.state.runs.decide(run_id, decision.choice)
+        app.state.runs.stop(run_id)
     except KeyError as exc:
         raise HTTPException(404, "未找到本轮请求") from exc
-    except ValueError as exc:
-        raise HTTPException(409, str(exc)) from exc
+    return {"status": "terminal"}

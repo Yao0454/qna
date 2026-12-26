@@ -54,18 +54,18 @@ def test_resume_conversation_and_save_only_long_term_preferences(tmp_path, monke
         ]
     )
     monkeypatch.setattr(agent_main, "DATA_DIR", tmp_path)
-    monkeypatch.setattr("agent.assemble.parent_model", lambda mode: model)
+    monkeypatch.setattr("agent.assemble.parent_model", lambda: model)
     monkeypatch.setattr(agent_main, "open_mcp_sessions", idle_mcp_session)
     monkeypatch.setattr(agent_main, "load_tools", no_mcp_tools)
 
     async def exercise():
-        async with agent_main.open_agent_for_user("QA", thread_id="chat-1") as agent:
+        async with agent_main.open_agent(thread_id="chat-1") as agent:
             result = await agent.ainvoke({"messages": [HumanMessage(content="以后回答简短一点")]})
             [saved] = [msg for msg in result["messages"] if isinstance(msg, ToolMessage)]
             assert "已保存长期偏好" in saved.text
             assert "# 固定规则" in model.system_prompts[0]
 
-        async with agent_main.open_agent_for_user("qa", thread_id="chat-1") as agent:
+        async with agent_main.open_agent(thread_id="chat-1") as agent:
             result = await agent.ainvoke({"messages": [HumanMessage(content="这次详细一点")]})
             user_messages = [
                 msg.text for msg in result["messages"] if isinstance(msg, HumanMessage)
@@ -77,13 +77,13 @@ def test_resume_conversation_and_save_only_long_term_preferences(tmp_path, monke
             )
             assert "未授权保存" in blocked.text
 
-        async with agent_main.open_agent_for_user("default", thread_id="chat-1") as agent:
+        async with agent_main.open_agent(thread_id="chat-3") as agent:
             result = await agent.ainvoke({"messages": [HumanMessage(content="你好")]})
             assert len(result["messages"]) == 2
             assert "- 简短回答" in model.system_prompts[-1]
             await agent.ainvoke({"messages": [HumanMessage(content="以后默认回答详细一点")]})
 
-        async with agent_main.open_agent_for_user("qa", thread_id="chat-2") as agent:
+        async with agent_main.open_agent(thread_id="chat-2") as agent:
             result = await agent.ainvoke({"messages": [HumanMessage(content="你好")]})
             assert len(result["messages"]) == 2
             assert "- 详细回答" in model.system_prompts[-1]

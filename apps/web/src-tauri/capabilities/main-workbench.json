@@ -8,7 +8,7 @@
       "allow": [
         { "url": "http://127.0.0.1:28766/api/assistant" },
         { "url": "http://127.0.0.1:28766/api/assistant/runs/:runId/events" },
-        { "url": "http://127.0.0.1:28766/api/assistant/runs/:runId/decision" }
+        { "url": "http://127.0.0.1:28766/api/assistant/runs/:runId/stop" }
       ]
     }
   ]

@@ -98,46 +98,38 @@ async def preserve_task_evidence(request: ToolCallRequest, handler):
 class SubagentDefinition:
     """一条专职步骤在变成库要求的字典之前的配置。"""
 
-    def __init__(
-        self, name: str, description: str, skill: str, tools: frozenset[str], modes: frozenset[str]
-    ):
+    def __init__(self, name: str, description: str, skill: str, tools: frozenset[str]):
         self.name = name  # *   父图委派该步骤时使用的调用名
         self.description = description  # *   父模型据此决定要不要把任务交过来
         self.skill = skill  # *   该步骤要阅读的技能名
         self.tools = tools  # *   允许使用的 MCP 工具名称
-        self.modes = modes  # *   哪些工作台模式会挂上这一步
 
 
 # *   全部专职步骤。需要委派时在这里登记，父图会据此出现 task 工具。
 SUBAGENT_DEFINITIONS: tuple[SubagentDefinition, ...] = ()
-# *   每个模式的技能目录，父图和专职步骤共用。
-SKILL_ROOTS = {"default": "/skills/Default/", "qa": "/skills/QA/"}
+# *   技能目录，父图和专职步骤共用。
+SKILL_ROOT = "/skills/"
 
 
-def _permissions(root: str) -> list[FilesystemPermission]:
-    """允许读取该模式的技能，并拒绝改写技能和记忆。"""
+def _permissions() -> list[FilesystemPermission]:
+    """允许读取技能，并拒绝改写技能和记忆。"""
     # *   规则按书写顺序匹配，所以允许阅读放在全量拒绝之前。
     return [
-        FilesystemPermission(paths=[f"{root}**"], operations=["read"]),
+        FilesystemPermission(paths=[f"{SKILL_ROOT}**"], operations=["read"]),
         deny_skill_access,
         deny_memory_write,
     ]
 
 
-def build_subagents(
-    mode: str, data_tools: Sequence[BaseTool], *, model: BaseChatModel
-) -> list[dict]:
-    """把当前模式需要的专职步骤变成库可以接收的规格列表。
+def build_subagents(data_tools: Sequence[BaseTool], *, model: BaseChatModel) -> list[dict]:
+    """把登记的专职步骤变成库可以接收的规格列表。
 
     data_tools 是本轮已经发现的 MCP 工具。某个名称不在其中时，该步骤仍会创建，只是少这一个工具。
-    没有登记专职步骤的模式返回空列表，父图因此不会出现任务调用。
+    没有登记专职步骤时返回空列表，父图因此不会出现任务调用。
     """
     tools_by_name = {tool.name: tool for tool in data_tools}
-    root = SKILL_ROOTS[mode]
     definitions = []
     for definition in SUBAGENT_DEFINITIONS:
-        if mode not in definition.modes:
-            continue
         definitions.append(
             {
                 "name": definition.name,
@@ -149,8 +141,8 @@ def build_subagents(
                     for name in sorted(definition.tools)
                     if name in tools_by_name
                 ],
-                "skills": [root],
-                "permissions": _permissions(root),
+                "skills": [SKILL_ROOT],
+                "permissions": _permissions(),
                 "response_format": ToolStrategy(SubagentReport),
                 "middleware": [
                     FilesystemMiddleware(backend=backend, tools=["read_file"]),

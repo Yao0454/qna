@@ -40,19 +40,8 @@ export interface ProgressStep {
   code?: string;
 }
 
-export type ChatMode = 'default' | 'qa';
-export interface RouteOffer {
-  mode: Exclude<ChatMode, 'default'>;
-  deadline: number;
-}
-export function isChatMode(value: unknown): value is ChatMode {
-  return value === 'default' || value === 'qa';
-}
-
 export interface Turn {
   runId?: string;
-  executedMode?: ChatMode;
-  routeOffer?: RouteOffer;
   id: string;
   question: string;
   image?: { id: string; name: string };
@@ -71,7 +60,6 @@ export interface Turn {
 }
 
 export interface Session {
-  selectedMode?: ChatMode;
   id: string;
   title: string;
   turns: Turn[];

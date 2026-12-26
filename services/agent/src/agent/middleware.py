@@ -250,7 +250,7 @@ class CurrentTurnEvidenceMiddleware(AgentMiddleware):
 
 
 class LookupFirstMiddleware(AgentMiddleware):
-    """问答模式每轮的第一步必须调用工具，避免模型照着自己以前的回答作答。"""
+    """每轮的第一步必须调用工具：查询知识库，或用 reply_without_lookup 说明为什么不用查。"""
 
     def first_step(self, request: ModelRequest) -> ModelRequest:
         if request.tools and isinstance(request.messages[-1], HumanMessage):

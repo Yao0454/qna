@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { create } from 'zustand';
-import type { ChatMode, Citation, ProgressStep, Theme, Turn } from './types';
+import type { Citation, ProgressStep, Theme, Turn } from './types';
 import { ArrowDown, ArrowUp, BookOpen, CircleHelp, Layers, Moon, PanelLeftOpen, Settings, Square, Sun } from 'lucide-react';
 import { SlidingPanel } from './components/SlidingPanel';
 import Sidebar from './Sidebar';
@@ -12,8 +12,7 @@ import { checkImage, deleteImages, imageDataUrl, readImage, saveImage } from './
 import { loadHistory, saveHistory } from './history';
 import { ConversationTurn, EvidencePanel } from './WorkbenchPanels';
 import InkJumpMark from './components/InkJumpMark';
-import { ModePicker, RouteCard } from './ChatModes';
-import { assistantRequest, assistantTurn, decideRoute, streamAssistant, type AssistantRequest } from './local-chat';
+import { assistantRequest, stopRun, streamAssistant, type AssistantRequest } from './local-chat';
 import { pickGreeting } from './greetings';
 import './style.css';
 import './motion.css';
@@ -106,7 +105,6 @@ function App() {
   const [imageError, setImageError] = useState('');
   const { historyOpen, setHistoryOpen, searchOnOpen, setSearchOnOpen, theme, setTheme,
     selection, setSelection, settingsOpen, setSettingsOpen } = useWorkspace();
-  const [draftMode, setDraftMode] = useState<ChatMode>('default');
   const [userName, setUserName] = useState(loadUserName);
   const [greetingSeed, setGreetingSeed] = useState(() => Math.floor(Math.random() * 10000));
   const greeting = useMemo(() => pickGreeting(userName, greetingSeed), [userName, greetingSeed]);
@@ -114,18 +112,6 @@ function App() {
     const clean = next.replace(/[\r\n]+/g, ' ').slice(0, 24);
     setUserName(clean);
     try { localStorage.setItem('qna-user-name', clean); } catch { setStorageError(true); }
-  }
-  const selectedMode = session ? session.selectedMode ?? 'default' : draftMode;
-  const [autoRoute, setAutoRoute] = useState(() => {
-    try { return localStorage.getItem('qna-auto-route') === 'true'; } catch { return false; }
-  });
-  function selectMode(mode: ChatMode) {
-    if (!active) setDraftMode(mode);
-    else setSessions(list => list.map(s => s.id === active ? { ...s, selectedMode: mode } : s));
-  }
-  function updateRouting(value: boolean) {
-    setAutoRoute(value);
-    try { localStorage.setItem('qna-auto-route', String(value)); } catch { setStorageError(true); }
   }
   const [running, setRunning] = useState(false);
   const [storageError, setStorageError] = useState(false);
@@ -220,18 +206,17 @@ function App() {
     if (!current) return;
     if (!current.submitted) { detach(); return; }
     try {
-      await decideRoute(current.runId, 'stop');
+      await stopRun(current.runId);
     } catch {
       if (request.current === current) patch(current.sid, current.tid, { error: '停止请求未确认，请重试。' });
       return;
     }
-    patch(current.sid, current.tid, { stopped: true, pending: false, routeOffer: undefined, error: undefined, duration_ms: performance.now() - current.startedAt });
+    patch(current.sid, current.tid, { stopped: true, pending: false, error: undefined, duration_ms: performance.now() - current.startedAt });
     if (request.current === current) detach();
   }
   function navigate(id: string | null = null) {
     if (id === active && id !== null) { if (!desktop()) setHistoryOpen(false); return; }
     detach();
-    setDraftMode('default');
     if (active) draft.current[active] = { input, image };
     const saved = id === null ? null : draft.current[id];
     setActive(id); setSelection(null); setSearchOnOpen(false);
@@ -284,17 +269,16 @@ function App() {
         return;
       }
     }
-    const turn: Turn = { ...assistantTurn(tid, runId, question, retry), image: attachment };
+    const turn: Turn = { id: tid, runId, question, text: '', pending: true, image: attachment };
     setSessions(list => {
       const old = list.find(s => s.id === sid);
       const nextTurns = retry && old ? old.turns.map(t => t.id === tid ? turn : t) : [...(old?.turns ?? []), turn];
-      return [{ id: sid, selectedMode, title: old?.title ?? (question || attachment?.name || '图片').slice(0, 48), turns: nextTurns }, ...list.filter(s => s.id !== sid)];
+      return [{ id: sid, title: old?.title ?? (question || attachment?.name || '图片').slice(0, 48), turns: nextTurns }, ...list.filter(s => s.id !== sid)];
     });
     setActive(sid); setSelection(null); if (!retry) { setInput(''); setImage(null); }
     pinned.current = true;
     const preceding = retry ? turns.slice(0, turns.findIndex(t => t.id === retry.id)) : turns;
-    const body: AssistantRequest = { ...assistantRequest(preceding, question, sid, upload), run_id: runId,
-      mode: selectedMode, auto_route: autoRoute, ...(retry?.executedMode && { retry_mode: retry.executedMode }) };
+    const body: AssistantRequest = { ...assistantRequest(preceding, question, sid, upload), run_id: runId };
     await consume(sid, tid, runId, body, false, controller);
   }
 
@@ -317,8 +301,6 @@ function App() {
       const checkpointId = await streamAssistant(body, controller.signal, (type, data) => {
         if (request.current?.controller !== controller) return;
         if (type === 'reconnecting') patch(sid, tid, { error: '连接中断，正在恢复本轮请求…' });
-        if (type === 'route_offer') patch(sid, tid, { routeOffer: data });
-        if (type === 'mode_selected') patch(sid, tid, { executedMode: data.mode, routeOffer: undefined });
         if (type === 'message_start') {
           // 服务从头重放同一轮事件，先清空展示缓存，避免文字、工具与引用重复。
           text = ''; progress.clear(); citations.clear();
@@ -356,12 +338,12 @@ function App() {
           patch(sid, tid, { citations: [...citations.values()] });
         }
       }, replay);
-      if (request.current?.controller === controller) patch(sid, tid, { checkpointId, routeOffer: undefined });
+      if (request.current?.controller === controller) patch(sid, tid, { checkpointId });
     } catch (err) {
       if (!controller.signal.aborted) patch(sid, tid, { error: err instanceof Error ? err.message : '回复中断，请重试。' });
     } finally {
       if (request.current?.controller === controller) {
-        patch(sid, tid, { pending: false, routeOffer: undefined, duration_ms: performance.now() - request.current.startedAt });
+        patch(sid, tid, { pending: false, duration_ms: performance.now() - request.current.startedAt });
         request.current = null; setRunning(false);
       }
     }
@@ -401,9 +383,7 @@ function App() {
         <section aria-label="对话" className="messages chat-width">{turns.map(t => <div key={t.id}><ConversationTurn turn={t} running={running && t === latest} onInspect={inspect}
           onRetry={!running && t === latest ? () => void send(t.question, t) : undefined}
           onEdit={!running && t === latest && !t.pending ? question => { void send(question, t); } : undefined}
-          onVote={vote => patch(session.id, t.id, { vote })} />
-          {t.pending && t.routeOffer && t.runId && <RouteCard offer={t.routeOffer}
-            decide={choice => decideRoute(t.runId!, choice)} />}</div>)}</section>
+          onVote={vote => patch(session.id, t.id, { vote })} /></div>)}</section>
       </div> : <div key="welcome" className="welcome chat-width route-content"><InkJumpMark replayKey={greetingSeed} /><h1>{greeting}</h1></div>}
       <div className="composer-dock"><div className="composer-area chat-width">
         {session && showJumpBottom && <button type="button" className="jump-to-bottom" aria-label="回到底部" title="回到底部" onClick={jumpToBottom}><ArrowDown size={16} /></button>}
@@ -417,7 +397,6 @@ function App() {
         }} />
         <div className="composer-tools">
         <AddImage onSelect={attach} disabled={running} />
-          <ModePicker key={active ?? "draft"} mode={selectedMode} onChange={selectMode}/>
         {running ? <button className="send" type="button" onClick={stop} aria-label="停止生成"><Square size={15} fill="currentColor" /></button> : <button className="send" type="submit" disabled={!input.trim() && !image} aria-label="发送消息"><ArrowUp size={19} /></button>}</div>
       </form>
       {imageError && <p className="attachment-error" role="alert">{imageError}</p>}
@@ -427,7 +406,7 @@ function App() {
       </div></div></div>
     </main>
     <SlidingPanel>{selectedTurn && selection ? <><button className="scrim evidence-scrim" aria-label="返回对话" onClick={dismissEvidence}/><EvidencePanel turn={selectedTurn} selected={selection.ref} onClose={dismissEvidence} /></> : null}</SlidingPanel>
-    <SettingsDialog autoRoute={autoRoute} onAutoRoute={updateRouting} open={settingsOpen} theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} userName={userName} onUserName={updateUserName} />
+    <SettingsDialog open={settingsOpen} theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} userName={userName} onUserName={updateUserName} />
   </div>;
 }
 

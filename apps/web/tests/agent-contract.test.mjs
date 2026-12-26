@@ -12,8 +12,7 @@ const vite = await createServer({
   server: { middlewareMode: true, watch: null, hmr: false },
 });
 after(() => vite.close());
-const { assistantRequest, streamAssistant } = await vite.ssrLoadModule('/src/local-chat.ts');
-const chat = await vite.ssrLoadModule('/src/local-chat.ts');
+const { assistantRequest, stopRun, streamAssistant } = await vite.ssrLoadModule('/src/local-chat.ts');
 const { ConversationTurn } = await vite.ssrLoadModule('/src/WorkbenchPanels.tsx');
 
 test('only known bare references become citation buttons in ordinary report text', () => {
@@ -126,12 +125,17 @@ test('reconnects the same run after a dropped stream and replays from the start'
   assert.equal(text, '完整');
 });
 
-test('a retry retains its execution mode through another failed attempt', () => {
-  const original = { id: 't', question: '查询', text: '失败', executedMode: 'qa' };
-  const first = chat.assistantTurn('t', 'r1', original.question, original);
-  const second = chat.assistantTurn('t', 'r2', original.question, first);
-  assert.equal(first.executedMode, 'qa');
-  assert.equal(second.executedMode, 'qa');
+test('stopping posts to the run and reports an unconfirmed stop', async t => {
+  const calls = [];
+  let status = 200;
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    calls.push([path, options.method]);
+    return new Response('{}', { status });
+  });
+  await stopRun('a'.repeat(32));
+  assert.deepEqual(calls, [['/api/assistant/runs/' + 'a'.repeat(32) + '/stop', 'POST']]);
+  status = 500;
+  await assert.rejects(stopRun('a'.repeat(32)), /未能确认/);
 });
 
 function sse(name, data) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { Keyboard, Palette, ShieldCheck, SlidersHorizontal, UserRound, X } from 'lucide-react';
+import { Keyboard, Palette, ShieldCheck, UserRound, X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from './components/ui/dialog';
 import type { Theme } from './types';
 import { parseDurationMs, samplePillMotion, smoothstep } from './pill-motion';
@@ -9,20 +9,17 @@ import './report.css';
 const themes = [['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']] as const;
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 const shortcuts = [[mac ? '⌘ K' : 'Ctrl K', '搜索对话'], ['Enter', '发送消息'], ['Shift + Enter', '输入框换行'], ['Esc', '关闭面板或弹窗']];
-type SettingsTab = 'personalization' | 'appearance' | 'mode' | 'keys' | 'data';
+type SettingsTab = 'personalization' | 'appearance' | 'keys' | 'data';
 
 const tabs: { id: SettingsTab; label: string; Icon: typeof UserRound }[] = [
   { id: 'personalization', label: '个性化', Icon: UserRound },
   { id: 'appearance', label: '外观', Icon: Palette },
-  { id: 'mode', label: '对话模式', Icon: SlidersHorizontal },
   { id: 'keys', label: '快捷键', Icon: Keyboard },
   { id: 'data', label: '数据与隐私', Icon: ShieldCheck },
 ];
 
 interface SettingsProps {
   open: boolean;
-  autoRoute: boolean;
-  onAutoRoute: (enabled: boolean) => void;
   theme: Theme;
   onTheme: (theme: Theme) => void;
   onClose: () => void;
@@ -119,7 +116,7 @@ function movePill(pill: HTMLSpanElement | null, kind: 'nav' | 'segment', animate
   return true;
 }
 
-export default function SettingsDialog({ open, theme, onTheme, onClose, autoRoute, onAutoRoute, userName, onUserName }: SettingsProps) {
+export default function SettingsDialog({ open, theme, onTheme, onClose, userName, onUserName }: SettingsProps) {
   const opener = useRef<HTMLElement | null>(null);
   const navRef = useRef<HTMLDivElement>(null);
   const navPillRef = useRef<HTMLSpanElement | null>(null);
@@ -194,13 +191,6 @@ export default function SettingsDialog({ open, theme, onTheme, onClose, autoRout
           <input type="radio" name="settings-theme" value={value} checked={theme === value} onChange={() => onTheme(value)} />
           <span>{optionLabel}</span>
         </label>)}
-      </div>}
-      {current === 'mode' && <div className="settings-mode-panel">
-        <label className="auto-route"><span>默认模式下的自动路由</span>
-          <input type="checkbox" role="switch" checked={autoRoute} aria-describedby="routing-help"
-            onChange={e => onAutoRoute(e.target.checked)} />
-        </label>
-        <p id="routing-help" className="settings-name-hint">开启后，智能体的路由不再询问用户</p>
       </div>}
       {current === 'keys' && <dl className="settings-keys">{shortcuts.map(([key, text]) => <div key={key}><dt>{text}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>}
       {current === 'data' && <ul className="settings-notes">

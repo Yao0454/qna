@@ -120,7 +120,7 @@ def skill_read(call: dict) -> Activity | None:
         return None
     path = call["args"].get("file_path")
     if isinstance(path, str):
-        skill = re.fullmatch(r"/skills/[^/]+/([a-z0-9][a-z0-9-]{0,63})/SKILL\.md", path)
+        skill = re.fullmatch(r"/skills/([a-z0-9][a-z0-9-]{0,63})/SKILL\.md", path)
         if skill:
             return Activity(f"skill-{call['id']}", "skill", f"读取技能 {skill[1]}")
     return None
@@ -153,8 +153,8 @@ async def graph_events(
     answered = False
     checkpoint_id = None
     inputs = {"messages": list(messages)}
-    if (graph.config or {}).get("configurable", {}).get("turn_mode"):
-        # Checkpoints retain the prior turn's skill catalogue. Load the selected mode's catalogue.
+    if "skills_metadata" in graph.channels:
+        # Checkpoints retain the prior turn's skill catalogue. Load the current one.
         inputs["skills_metadata"] = None
     async with aclosing(
         graph.astream(

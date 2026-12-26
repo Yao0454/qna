@@ -105,6 +105,7 @@ class DirectorySync:
         }
         for name in missing & self.missing:
             await self.pipeline.store.delete(name)
+            self.pipeline.forget(name)
             log.info("文件已删除，从知识库清掉：%s", name)
         self.missing = missing - self.missing
         for name in self.submitted.keys() - self.seen.keys():

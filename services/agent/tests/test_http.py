@@ -28,7 +28,7 @@ def test_assistant_passes_history_to_the_graph_and_streams(monkeypatch):
         yield "token", {"text": "查询中"}
         yield "error", {"code": "NO_FINAL_ANSWER", "message": "未完成"}
 
-    monkeypatch.setattr(server, "open_agent_for_user", connect)
+    monkeypatch.setattr(server, "open_agent", connect)
     monkeypatch.setattr(server, "graph_events", events)
     with TestClient(server.app) as client:
         response = client.post("/api/assistant", json={"messages": [*history, question]})
@@ -86,7 +86,7 @@ def test_workbench_resumes_the_selected_sqlite_checkpoint(tmp_path, monkeypatch)
     monkeypatch.setattr(agent_main, "DATA_DIR", tmp_path)
     monkeypatch.setattr(agent_main, "open_mcp_sessions", idle_mcp)
     monkeypatch.setattr(agent_main, "load_tools", no_tools)
-    monkeypatch.setattr("agent.assemble.parent_model", lambda mode: model)
+    monkeypatch.setattr("agent.assemble.parent_model", lambda: model)
     thread_id = "a" * 32
 
     def send(client, messages, **metadata):

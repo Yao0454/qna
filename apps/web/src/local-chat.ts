@@ -1,22 +1,14 @@
 import { agentFetch } from './agent-fetch';
-import { isChatMode, type AgentActivity, type ChatMode, type RouteOffer, type Citation, type EvidenceField, type Turn } from './types';
+import type { AgentActivity, Citation, EvidenceField, Turn } from './types';
 
 const imageOnlyText = '请查看这张图片。';
 
 export interface AssistantRequest {
   run_id?: string;
-  mode?: ChatMode;
-  auto_route?: boolean;
-  retry_mode?: ChatMode;
   messages: { role: 'user' | 'assistant'; content: string }[];
   thread_id?: string;
   checkpoint_id?: string;
   image?: { name: string; data_url: string };
-}
-
-export function assistantTurn(id: string, runId: string, question: string, retry?: Turn | null): Turn {
-  // 在服务确认执行模式之前，也保留上一轮的模式，供连续重试使用。
-  return { id, runId, question, text: '', pending: true, executedMode: retry?.executedMode };
 }
 
 class AssistantConnectionError extends Error {}
@@ -59,8 +51,6 @@ export function assistantRequest(
 
 export interface AssistantEvents {
   reconnecting: Record<string, never>;
-  route_offer: RouteOffer;
-  mode_selected: { mode: ChatMode };
   message_start: { image_input?: 'text_only' | 'vision' };
   activity: AgentActivity;
   step: { step_id: string; name: string; status: 'start' | 'end'; duration_ms?: number };
@@ -89,14 +79,6 @@ function isField(value: unknown): value is EvidenceField {
 function parseEvent(name: string, data: unknown): AssistantEvent | null {
   if (!isRecord(data)) throw new Error('助手返回了无效的事件数据。');
   switch (name) {
-    case 'route_offer':
-      if (data.mode === 'qa' && typeof data.deadline === 'number') {
-        return [name, { mode: data.mode, deadline: data.deadline }];
-      }
-      break;
-    case 'mode_selected':
-      if (isChatMode(data.mode)) return [name, { mode: data.mode }];
-      break;
     case 'activity':
       if (typeof data.id === 'string' && typeof data.name === 'string'
         && (data.kind === 'mcp' || data.kind === 'skills' || data.kind === 'skill' || data.kind === 'thinking')
@@ -167,10 +149,8 @@ function parseEvent(name: string, data: unknown): AssistantEvent | null {
   throw new Error('助手返回了无效的事件数据。');
 }
 
-export async function decideRoute(id: string, choice: 'stay' | 'continue' | 'stop') {
-  const response = await agentFetch(`/api/assistant/runs/${id}/decision`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choice }),
-  });
+export async function stopRun(id: string) {
+  const response = await agentFetch(`/api/assistant/runs/${id}/stop`, { method: 'POST' });
   if (!response.ok) throw new Error('未能确认操作，请重试。');
 }
 

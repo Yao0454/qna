@@ -69,7 +69,7 @@ def test_add_change_and_delete_follow_the_directory(docs):
         await scan(sync)
         assert await names(sync) == ["手册.pdf"]
         await scan(sync)
-        assert await names(sync) == []
+        assert await names(sync) == [] and not sync.pipeline.latest_jobs()
 
     asyncio.run(exercise())
 

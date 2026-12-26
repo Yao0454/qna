@@ -1,24 +1,11 @@
 import asyncio
-import time
+import sqlite3
+from uuid import uuid4
 
+import httpx
 import pytest
+from agent import server
 from agent.turn_runner import TurnRunner
-
-
-async def offered(manager, worker, run_id="r"):
-    await manager.create(run_id, {"question": "q1"}, worker)
-    async with asyncio.timeout(2):
-        async for name, payload in manager.stream(run_id):
-            if name == "route_offer":
-                return payload
-    raise AssertionError("Missing route_offer")
-
-
-async def worker(request, ctx):
-    ctx.emit("message_start", {})
-    mode = await ctx.offer(ctx.restored_offer or "qa")
-    ctx.emit("mode_selected", {"mode": mode})
-    ctx.emit("done", {"result": request["question"]})
 
 
 async def collect(manager, run_id="r"):
@@ -26,67 +13,47 @@ async def collect(manager, run_id="r"):
         return [event async for event in manager.stream(run_id)]
 
 
-def test_decision_is_single_use_and_replay_is_idempotent(tmp_path):
+async def endless(_, ctx):
+    ctx.emit("message_start", {})
+    await asyncio.Event().wait()
+
+
+async def started(manager):
+    await manager.create("r", {}, endless)
+    async for _ in manager.stream("r"):
+        return
+
+
+def test_replay_is_idempotent_and_run_ids_are_single_use(tmp_path):
+    async def worker(request, ctx):
+        ctx.emit("message_start", {})
+        ctx.emit("done", {"result": request["question"]})
+
     async def scenario():
         manager = TurnRunner(tmp_path / "runs.sqlite")
-        offer = await offered(manager, worker)
-        assert offer["deadline"] > time.time()
         await manager.create("r", {"question": "q1"}, worker)
+        events = await collect(manager)
+        assert events == [("message_start", {}), ("done", {"result": "q1"})]
+        await manager.create("r", {"question": "q1"}, worker)
+        assert await collect(manager) == events
         with pytest.raises(ValueError):
             await manager.create("r", {"question": "q2"}, worker)
-        await manager.decide("r", "continue")
-        with pytest.raises(ValueError):
-            await manager.decide("r", "stay")
-        events = await collect(manager)
-        assert [name for name, _ in events] == [
-            "message_start",
-            "route_offer",
-            "mode_selected",
-            "done",
-        ]
-        assert events[2][1]["mode"] == "qa"
-        await manager.decide("r", "continue")
-        assert await collect(manager) == events
         await manager.shutdown()
 
     asyncio.run(scenario())
 
 
-def test_refresh_then_service_restart_preserves_deadline_and_timeout_result(tmp_path):
-    async def scenario():
-        path = tmp_path / "runs.sqlite"
-        first = TurnRunner(path, timeout=0.05)
-        offer = await offered(first, worker)
-        await first.shutdown()
-        await asyncio.sleep(0.06)
-        resumed = TurnRunner(path)
-        await resumed.recover(worker)
-        events = await collect(resumed)
-        assert events == [
-            ("message_start", {}),
-            ("route_offer", offer),
-            ("mode_selected", {"mode": "default"}),
-            ("done", {"result": "q1"}),
-        ]
-        with pytest.raises(ValueError):
-            await resumed.decide("r", "continue")
-        await resumed.shutdown()
-
-    asyncio.run(scenario())
-
-
-def test_stop_pending_run_and_replay_terminal(tmp_path):
+def test_stop_running_request_and_replay_terminal(tmp_path):
     async def scenario():
         manager = TurnRunner(tmp_path / "runs.sqlite")
-        await offered(manager, worker)
-        await manager.decide("r", "stop")
-        await manager.decide("r", "stop")
-        with pytest.raises(ValueError):
-            await manager.decide("r", "continue")
+        await started(manager)
+        manager.stop("r")
+        manager.stop("r")
         events = await collect(manager)
-        assert events[-1][0] == "error"
-        assert events[-1][1]["code"] == "STOPPED"
-        assert not any(name == "mode_selected" for name, _ in events)
+        assert [name for name, _ in events] == ["message_start", "error"]
+        assert events[-1][1]["code"] == "STOPPED" and not manager.tasks
+        with pytest.raises(KeyError):
+            manager.stop("unknown")
         await manager.shutdown()
 
     asyncio.run(scenario())
@@ -96,40 +63,69 @@ def test_service_restart_marks_interrupted_execution_retryable(tmp_path):
     async def scenario():
         path = tmp_path / "runs.sqlite"
         first = TurnRunner(path)
-        entered = asyncio.Event()
-
-        async def running(_, ctx):
-            ctx.emit("mode_selected", {"mode": "qa"})
-            entered.set()
-            await asyncio.Event().wait()
-
-        await first.create("r", {}, running)
-        await entered.wait()
+        await started(first)
         await first.shutdown()
         second = TurnRunner(path)
-        await second.recover(running)
+        second.recover()
         events = await collect(second)
-        assert events[0] == ("mode_selected", {"mode": "qa"})
+        assert events[0] == ("message_start", {})
         assert events[-1][1]["code"] == "RUN_INTERRUPTED"
-        assert not second.tasks
         await second.shutdown()
 
     asyncio.run(scenario())
 
 
-def test_decision_committed_before_restart_resumes_without_second_offer(tmp_path):
+def test_database_from_before_modes_were_removed_still_works(tmp_path):
+    path = tmp_path / "runs.sqlite"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            "CREATE TABLE runs (id TEXT PRIMARY KEY, request TEXT NOT NULL, phase TEXT NOT NULL,"
+            " offer TEXT, deadline REAL, choice TEXT)"
+        )
+        db.execute("INSERT INTO runs VALUES ('old', '{}', 'waiting', 'qa', 1, NULL)")
+
     async def scenario():
-        path = tmp_path / "runs.sqlite"
         manager = TurnRunner(path)
-        await offered(manager, worker)
-        await manager.decide("r", "continue")
-        # 在原协程取走决定之前关闭进程，恢复后仍须执行已经确认的模式。
+        manager.recover()
+        assert (await collect(manager, "old"))[-1][1]["code"] == "RUN_INTERRUPTED"
+        await started(manager)
         await manager.shutdown()
-        resumed = TurnRunner(path)
-        await resumed.recover(worker)
-        events = await collect(resumed)
-        assert [name for name, _ in events].count("route_offer") == 1
-        assert events[-2:] == [("mode_selected", {"mode": "qa"}), ("done", {"result": "q1"})]
-        await resumed.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_http_run_replays_and_stops(tmp_path, monkeypatch):
+    async def answer(request, trace, *, started):
+        yield "token", {"text": "测试回复"}
+        if request.messages[-1].content == "一直运行":
+            await asyncio.Event().wait()
+        yield "done", {"message_id": trace}
+
+    monkeypatch.setattr(server, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(server, "answer_events", answer)
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=server.app)
+        async with (
+            server.lifespan(server.app),
+            httpx.AsyncClient(transport=transport, base_url="http://test") as client,
+            asyncio.timeout(4),
+        ):
+
+            def post(run_id, text):
+                message = {"role": "user", "content": text}
+                return client.post("/api/assistant", json={"run_id": run_id, "messages": [message]})
+
+            first, second = uuid4().hex, uuid4().hex
+            result = await post(first, "查询")
+            assert "event: done" in result.text
+            assert (await client.get(f"/api/assistant/runs/{first}/events")).text == result.text
+
+            running = asyncio.create_task(post(second, "一直运行"))
+            while not server.app.state.runs.exists(second):
+                await asyncio.sleep(0)
+            assert (await client.post(f"/api/assistant/runs/{second}/stop")).status_code == 200
+            assert "STOPPED" in (await running).text
+            assert (await client.post(f"/api/assistant/runs/{'0' * 32}/stop")).status_code == 404
 
     asyncio.run(scenario())

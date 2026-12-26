@@ -30,7 +30,7 @@ def test_mcp_start_precedes_handshake_and_disconnect_releases_session(monkeypatc
         monkeypatch.setattr(agent_main, "open_mcp_sessions", connect)
 
         async def run():
-            async with agent_main.open_agent_for_user():
+            async with agent_main.open_agent():
                 yield "token", {"text": "unexpected"}
 
         async with asyncio.timeout(4), aclosing(stream_with_activity(run)) as events:
@@ -52,7 +52,7 @@ def test_mcp_discovery_error_carries_no_internal_error_text(monkeypatch, tmp_pat
         raise ValueError("private transport detail")
 
     async def run():
-        async with agent_main.open_agent_for_user():
+        async with agent_main.open_agent():
             yield "token", {"text": "unexpected"}
 
     async def check():
@@ -83,20 +83,20 @@ def test_deepagent_distinguishes_indexed_and_read_skills(monkeypatch):
         {
             "name": "read_file",
             "id": ident,
-            "args": {"file_path": f"/skills/{role}/{name}/SKILL.md"},
+            "args": {"file_path": f"/skills/{name}/{file}"},
         }
-        for ident, role, name in [
-            ("ok", "Default", "default-help"),
-            ("denied", "QA", "knowledge-qa"),
+        for ident, name, file in [
+            ("ok", "knowledge-qa", "SKILL.md"),
+            ("missing", "no-such-skill", "SKILL.md"),
         ]
     ]
     model = TestModel(responses=[AIMessage("", tool_calls=calls), AIMessage("已完成")])
-    monkeypatch.setattr("agent.assemble.parent_model", lambda mode: model)
+    monkeypatch.setattr("agent.assemble.parent_model", lambda: model)
 
     async def check():
         from agent.assemble import create_workbench_agent
 
-        graph = create_workbench_agent("default")
+        graph = create_workbench_agent()
         data = [
             event
             async for typ, event in graph_events(graph, [{"role": "user", "content": "读取技能"}])
@@ -104,37 +104,17 @@ def test_deepagent_distinguishes_indexed_and_read_skills(monkeypatch):
         ]
         index = [item for item in data if item["kind"] == "skills"]
         assert [item["status"] for item in index] == ["start", "end"]
-        assert index[-1]["detail"] == "default-help"
+        assert index[-1]["detail"] == "knowledge-qa"
         assert [(item["status"], item["name"]) for item in data if item["id"] == "skill-ok"] == [
-            ("start", "读取技能 default-help"),
-            ("end", "读取技能 default-help"),
+            ("start", "读取技能 knowledge-qa"),
+            ("end", "读取技能 knowledge-qa"),
         ]
         assert [
-            (item["status"], item["name"]) for item in data if item["id"] == "skill-denied"
-        ] == [("start", "读取技能 knowledge-qa"), ("error", "读取技能 knowledge-qa")]
+            (item["status"], item["name"]) for item in data if item["id"] == "skill-missing"
+        ] == [("start", "读取技能 no-such-skill"), ("error", "读取技能 no-such-skill")]
         assert "/skills/" not in str(data)
 
     asyncio.run(check())
-
-
-def test_final_answer_guidance_is_installed_for_each_user_role(monkeypatch):
-    from agent import assemble
-
-    captured = {}
-
-    def create_deep_agent(**kwargs):
-        captured["system_prompt"] = kwargs["system_prompt"]
-        captured["subagents"] = kwargs.get("subagents")
-        return kwargs
-
-    monkeypatch.setattr(assemble, "create_deep_agent", create_deep_agent)
-    for role in ("default", "qa"):
-        assemble.create_workbench_agent(role)
-        prompt = captured["system_prompt"]
-        assert "函数或工具名称" in prompt
-        assert "用简短中文" in prompt
-        assert "都要加引用标记" in prompt
-        assert not captured["subagents"]
 
 
 def test_fast_lookup_preserves_full_thinking_for_analysis():

@@ -4,7 +4,7 @@ import asyncio
 import json
 
 import pytest
-from agent.assemble import PARENT_DATA_TOOLS, create_workbench_agent
+from agent.assemble import create_workbench_agent
 from agent.events import graph_events
 from agent.subagents import SubagentDefinition, build_subagents
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
@@ -52,7 +52,6 @@ def passage_review(monkeypatch):
         "检索并核对指定主题的段落。",
         "knowledge-qa",
         frozenset({"search_passages", "not_available"}),
-        frozenset({"qa"}),
     )
     monkeypatch.setattr("agent.subagents.SUBAGENT_DEFINITIONS", (definition,))
 
@@ -69,27 +68,25 @@ def delegate():
 
 def qa_graph(monkeypatch, responses):
     model = NamedModel(responses=responses)
-    monkeypatch.setattr("agent.assemble.parent_model", lambda mode: model)
-    return model, create_workbench_agent("qa", data_tools=DATA_TOOLS).with_config(
+    monkeypatch.setattr("agent.assemble.parent_model", lambda: model)
+    return model, create_workbench_agent(data_tools=DATA_TOOLS).with_config(
         configurable={"mcp_tool_names": ("list_documents", "search_passages")}
     )
 
 
-@pytest.mark.parametrize("mode", ["default", "qa"])
-def test_no_subagents_until_registered(mode):
-    assert build_subagents(mode, DATA_TOOLS, model=NamedModel(responses=[])) == []
+def test_no_subagents_until_registered():
+    assert build_subagents(DATA_TOOLS, model=NamedModel(responses=[])) == []
 
 
-def test_registered_subagent_keeps_its_mode_tools_and_skills(passage_review):
+def test_registered_subagent_keeps_its_tools_and_skills(passage_review):
     model = NamedModel(responses=[])
-    assert build_subagents("default", DATA_TOOLS, model=model) == []
-    [spec] = build_subagents("qa", DATA_TOOLS, model=model)
+    [spec] = build_subagents(DATA_TOOLS, model=model)
     assert spec["name"] == "passage-review"
     assert [tool.name for tool in spec["tools"]] == ["search_passages"]
-    assert spec["skills"] == ["/skills/QA/"]
+    assert spec["skills"] == ["/skills/"]
 
 
-def test_parent_tools_follow_the_mode_allowlist(monkeypatch, passage_review):
+def test_parent_tools_follow_the_allowlist(monkeypatch, passage_review):
     def bound_names():
         model, graph = qa_graph(monkeypatch, [AIMessage(content="好")])
         asyncio.run(graph.ainvoke({"messages": [HumanMessage(content="你好")]}))
@@ -100,7 +97,7 @@ def test_parent_tools_follow_the_mode_allowlist(monkeypatch, passage_review):
     assert "- passage-review:" in everything["task"].description
     assert "- general-purpose:" not in everything["task"].description
 
-    monkeypatch.setitem(PARENT_DATA_TOOLS, "qa", {"list_documents"})
+    monkeypatch.setattr("agent.assemble.PARENT_DATA_TOOLS", {"list_documents"})
     restricted = bound_names()
     assert "list_documents" in restricted and "search_passages" not in restricted
 
@@ -140,6 +137,26 @@ def test_tool_call_limit_still_ends_with_an_answer(monkeypatch):
     results = [m for m in result["messages"] if isinstance(m, ToolMessage)]
     assert [m.status for m in results].count("success") == 8 and len(results) == 10
     assert result["messages"][-1].text == "已查到一部分。"
+
+
+def test_scope_guard_is_offered_and_its_hint_reaches_only_the_model(monkeypatch):
+    model, graph = qa_graph(
+        monkeypatch,
+        [
+            call_tool("reply_without_lookup", "skip", reason="out_of_scope"),
+            AIMessage(content="我只回答知识库相关的问题。"),
+        ],
+    )
+
+    async def check():
+        events = [item async for item in graph_events(graph, [HumanMessage(content="写首诗")])]
+        assert {name for name, _ in events} <= {"activity", "token"}
+        assert [p["text"] for name, p in events if name == "token"] == [
+            "我只回答知识库相关的问题。"
+        ]
+
+    asyncio.run(check())
+    assert "reply_without_lookup" in {tool.name for tool in model.bound}
 
 
 def test_delegated_tool_results_become_citations(monkeypatch, passage_review):

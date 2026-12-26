@@ -1,6 +1,6 @@
 # QnA
 
-基于知识库的问答智能体。后端用 LangGraph + deepagents 编排对话，通过 MCP 调用工具，以 SSE 流式返回回答、处理过程和引用；前端是 React 工作台，可在浏览器使用，也可用 Tauri 2 打包成桌面应用。
+基于知识库的问答智能体，只回答与知识库内容有关的问题。后端用 LangGraph + deepagents 编排对话，通过 MCP 调用工具，以 SSE 流式返回回答、处理过程和引用；前端是 React 工作台，可在浏览器使用，也可用 Tauri 2 打包成桌面应用。
 
 知识库支持 PDF 和 Docx：文件经 MinerU 解析、切片、向量化后写入 Qdrant，由两个 MCP 服务提供入库和检索。
 
@@ -70,11 +70,9 @@ ssh -N -L 5173:127.0.0.1:5173 -p <端口> <用户>@<服务器>
 | `QNA_AGENT_PORT` | `28766` | 智能体监听端口，前端开发代理使用同一变量 |
 | `QNA_MCP_URL` | `http://127.0.0.1:8765/mcp,http://127.0.0.1:8766/mcp` | MCP 服务地址（streamable HTTP），多个用逗号分隔 |
 | `QNA_LLM_BASE_URL` | `http://127.0.0.1:8000/v1` | 模型接口地址 |
-| `QNA_LLM_MODEL` | `Qwen3-14B-AWQ` | 默认模型，也用于意图分类 |
-| `QNA_LLM_SPECIALIST_MODEL` | 同默认模型 | 知识库问答模式使用的模型 |
+| `QNA_LLM_MODEL` | `Qwen3-14B-AWQ` | 对话模型 |
 | `QNA_LLM_API_KEY` | `local` | 模型接口密钥 |
 | `QNA_MODEL_SUPPORTS_IMAGES` | 关 | 设为 `true` 时把图片直接发给模型 |
-| `QNA_USER_ROLE` | `default` | 未指定模式时使用的角色，可设为 `qa` |
 
 模型和 MCP 地址目前只接受 `http://127.0.0.1:<端口>`，由 `services/agent/src/agent/model.py` 的 `local_url` 校验。会话数据保存在仓库根目录的 `data/`，不入库。
 

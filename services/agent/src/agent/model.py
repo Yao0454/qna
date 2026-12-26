@@ -115,31 +115,25 @@ _http_async_client = httpx.AsyncClient(trust_env=False)
 
 # 同一个模型名复用同一个 Python 客户端。vLLM 收到请求后才选择对应的 Adapter。
 @cache
-def get_local_model(model_id: str, *, thinking: bool = True) -> ChatOpenAI:
+def get_local_model(model_id: str) -> ChatOpenAI:
     """为指定 vLLM 模型名复用本地客户端，模型名随每次请求发送。"""
     return LocalChatModel(
         model=model_id,
         base_url=base_url,
         api_key=os.environ.get("QNA_LLM_API_KEY", "local"),
         temperature=0.2,
-        max_tokens=REPLY_MAX_TOKENS if thinking else None,
+        max_tokens=REPLY_MAX_TOKENS,
         use_responses_api=False,
         http_client=_http_client,
         http_async_client=_http_async_client,
-        timeout=1200 if thinking else 30,
+        timeout=1200,
         max_retries=0,
-        extra_body={"chat_template_kwargs": {"enable_thinking": thinking}},
+        extra_body={"chat_template_kwargs": {"enable_thinking": True}},
     )
 
 
-# 由部署配置指定默认模型。
+# 由部署配置指定模型。
 local_model = get_local_model(os.environ.get("QNA_LLM_MODEL", "Qwen3-14B-AWQ"))
-routing_model = get_local_model(local_model.model_name, thinking=False)
-
-
-def specialist_model_id() -> str:
-    """问答模式使用的模型名，未单独配置时与默认模型相同。"""
-    return os.environ.get("QNA_LLM_SPECIALIST_MODEL", "").strip() or local_model.model_name
 
 
 async def _short_completion(

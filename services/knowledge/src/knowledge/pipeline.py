@@ -122,6 +122,10 @@ class Pipeline:
         jobs = (job for job in self.jobs.values() if job.file_name == name and not job.finished)
         return next(jobs, None)
 
+    def forget(self, name: str) -> None:
+        """文件已从知识库清掉，入库进度里不再显示它。"""
+        self.jobs = {key: job for key, job in self.jobs.items() if job.file_name != name}
+
     def latest_jobs(self) -> list[Job]:
         """每个文件最近一次的任务。"""
         return list({job.file_name: job for job in self.jobs.values()}.values())

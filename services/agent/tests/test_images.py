@@ -27,7 +27,7 @@ def test_image_only_on_text_model_does_not_request_visual_analysis(monkeypatch):
     assert "event: done" in result.text and "event: error" not in result.text
 
 
-def test_image_only_receipt_replays_in_a_routed_thread(monkeypatch, tmp_path):
+def test_image_only_receipt_replays_in_a_thread(monkeypatch, tmp_path):
     monkeypatch.delenv("QNA_MODEL_SUPPORTS_IMAGES", raising=False)
     monkeypatch.setattr(server, "DATA_DIR", tmp_path)
     body = {**image_request(IMAGE_PROMPT), "run_id": "a" * 32, "thread_id": "b" * 32}
@@ -52,7 +52,7 @@ def test_image_delivery_uses_configured_model_capability(monkeypatch, vision):
         seen.append(messages[-1]["content"])
         yield "token", {"text": "回答"}
 
-    monkeypatch.setattr(server, "open_agent_for_user", connect)
+    monkeypatch.setattr(server, "open_agent", connect)
     monkeypatch.setattr(server, "graph_events", events)
     result = TestClient(server.app).post("/api/assistant", json=body)
     assert "event: done" in result.text
