@@ -124,7 +124,8 @@ async def answer_events(request, trace, *, started=None):
     #!   必须在检索和主模型之前。命中后由代码直接回复，不再经过模型。
     intent = NORMAL if is_image_only(request) else await classify(request.messages[-1].content)
     if intent != NORMAL:
-        log.info("安全路由拦截 %s：%s", trace, intent)
+        # *   只记类别，不把用户的原话写进日志。
+        log.warning("安全路由拦截 %s：%s", trace, intent)
         yield "token", {"text": REPLIES[intent]}
         done = {"message_id": trace, "duration_ms": round((monotonic() - started) * 1000)}
         if request.thread_id:
