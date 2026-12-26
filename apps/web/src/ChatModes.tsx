@@ -1,32 +1,45 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, SlidersHorizontal } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, MessageSquare } from 'lucide-react';
 import type { ChatMode, RouteOffer } from './types';
 
 const labels = { qa: '知识库问答' } as const;
 const detail = { qa: '检索知识库资料，结合原文解答问题。' };
 
+const options: { value: ChatMode; label: string; hint: string }[] = [
+  { value: 'default', label: '默认', hint: '直接对话，需要时可建议知识库' },
+  { value: 'qa', label: '知识库问答', hint: '检索知识库资料，结合原文解答' },
+];
+
 export function ModePicker({ mode, onChange }: { mode: ChatMode; onChange: (mode: ChatMode) => void }) {
-  const [expanded, setExpanded] = useState(false);
-  const open = expanded || mode !== 'default';
+  const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const close = () => { setExpanded(false); requestAnimationFrame(() => trigger.current?.focus()); };
+  const close = (refocus = true) => {
+    setOpen(false);
+    if (refocus) requestAnimationFrame(() => trigger.current?.focus());
+  };
   useEffect(() => {
-    if (!expanded || mode !== 'default') return;
+    if (!open) return;
     const dismiss = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setExpanded(false);
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', dismiss);
     return () => document.removeEventListener('pointerdown', dismiss);
-  }, [expanded, mode]);
-  return <div ref={root} className={'mode-picker' + (open ? ' open' : '')} role="group" aria-label="对话模式"
-    onKeyDown={e => { if (e.key === 'Escape' && mode === 'default') close(); }}>
-    {open ? (['qa'] as const).map((target, i) => <button key={target} type="button" autoFocus={expanded && i === 0}
-        aria-pressed={mode === target} onClick={() => {
-          if (mode === target) { onChange('default'); close(); }
-          else { onChange(target); setExpanded(false); }
-        }}><BookOpen size={15}/>{labels[target]}</button>) : <button type="button" ref={trigger} aria-label="选择对话模式，当前为默认模式" title="选择对话模式"
-      aria-expanded={false} onClick={() => setExpanded(true)}><SlidersHorizontal size={16}/></button>}
+  }, [open]);
+  return <div ref={root} className="mode-picker" data-open={open} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+    <button type="button" ref={trigger} className="mode-picker-trigger" aria-label={'对话模式，当前为' + (mode === 'qa' ? '知识库问答' : '默认')} title="选择对话模式"
+      aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+      {mode === 'qa' ? <BookOpen size={14} /> : <MessageSquare size={14} />}
+      <span>{mode === 'qa' ? '知识库问答' : '默认'}</span>
+      <ChevronDown size={13} className="mode-chevron" />
+    </button>
+    {open && <div className="mode-picker-menu" role="menu" aria-label="对话模式选项">
+      {options.map(option => <button key={option.value} type="button" role="menuitemradio" aria-checked={mode === option.value} className="mode-option"
+        autoFocus={option.value === mode} onClick={() => { onChange(option.value); close(); }}>
+        <span className="mode-option-text"><strong>{option.label}</strong><small>{option.hint}</small></span>
+        <Check size={14} className="mode-option-check" aria-hidden="true" />
+      </button>)}
+    </div>}
   </div>;
 }
 

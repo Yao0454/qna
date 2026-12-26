@@ -1,0 +1,135 @@
+/* Home-page mark presets. Each preset is a stack of absolutely positioned layers
+   that together reproduce the bare icon at rest, so the end state matches the ink preset. */
+.mark-fx { position: relative; display: block; width: 64px; height: 64px; color: var(--accent); }
+.mark-fx > * { position: absolute; inset: 0; display: grid; place-items: center; }
+.mark-main { z-index: 1; }
+
+/* Slice: the icon is cut into horizontal bands that slide in from alternating sides. */
+.mark-band { clip-path: inset(calc(var(--i) * 20%) 0 calc((4 - var(--i)) * 20%) 0); }
+
+/* Stamp: faint copies pass across the frame, then the real icon lands. */
+.mark-ghost { opacity: 0; }
+
+/* Ripple: a ring spreads out from the icon while the icon squashes and rebounds. */
+.mark-ring { border-radius: 50%; border: 2px solid var(--accent); opacity: 0; scale: .4; }
+
+/* Tiles: a 4 by 4 grid of clipped pieces of the icon, each piece pops in from the nearest corner. */
+.mark-tile {
+  clip-path: inset(calc(var(--r) * 25%) calc((3 - var(--c)) * 25%) calc((3 - var(--r)) * 25%) calc(var(--c) * 25%));
+}
+
+/* Split: the icon is cut down the middle and the two halves part, then close. */
+.mark-half { }
+.mark-left { clip-path: inset(0 50% 0 0); }
+.mark-right { clip-path: inset(0 0 0 50%); }
+
+/* Drop: a soft shadow under the icon, which grows as the icon lands. */
+.mark-shadow {
+  inset: auto 14px 1px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mark-tiles .mark-tile {
+    animation: mark-tile-in 520ms var(--ease-spring) both;
+    animation-delay: calc((var(--r) + var(--c)) * 60ms);
+  }
+  @keyframes mark-tile-in {
+    from { opacity: 0; scale: .2; }
+    to { opacity: 1; scale: 1; }
+  }
+
+  .mark-spin .mark-main {
+    animation: mark-spin 860ms var(--ease-spring) both;
+  }
+  @keyframes mark-spin {
+    from { opacity: 0; rotate: -300deg; scale: .5; }
+    35% { opacity: 1; }
+    to { opacity: 1; rotate: 0deg; scale: 1; }
+  }
+
+  .mark-drop .mark-main {
+    animation: mark-drop 780ms var(--ease-out) both;
+  }
+  @keyframes mark-drop {
+    0% { opacity: 0; translate: 0 -46px; }
+    25% { opacity: 1; }
+    60% { translate: 0 0; }
+    75% { translate: 0 -11px; }
+    86% { translate: 0 0; scale: 1.1 .9; }
+    100% { translate: 0 0; scale: 1; }
+  }
+  .mark-drop .mark-shadow {
+    animation: mark-drop-shadow 780ms var(--ease-out) both;
+  }
+  @keyframes mark-drop-shadow {
+    0% { opacity: 0; scale: .3; }
+    60% { opacity: .2; scale: 1; }
+    100% { opacity: 0; scale: 1; }
+  }
+
+  .mark-split .mark-half {
+    animation: mark-split 760ms var(--ease-out) both;
+  }
+  @keyframes mark-split {
+    0% { translate: 0 0; }
+    40% { translate: calc(var(--d) * 12px) 0; }
+    100% { translate: 0 0; }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mark-slice .mark-band {
+    animation: mark-band-slide 640ms var(--ease-out) both;
+    animation-delay: calc(var(--i) * 55ms);
+  }
+  @keyframes mark-band-slide {
+    from { translate: calc(var(--d) * 46px) 0; opacity: 0; }
+    30% { opacity: 1; }
+    to { translate: 0 0; opacity: 1; }
+  }
+
+  .mark-focus .mark-main {
+    animation: mark-focus 900ms var(--ease-panel) both;
+  }
+  @keyframes mark-focus {
+    from { opacity: 0; filter: blur(10px); translate: 18px 0; scale: 1.14; }
+    55% { opacity: 1; }
+    to { opacity: 1; filter: blur(0); translate: 0 0; scale: 1; }
+  }
+
+  .mark-stamp .mark-ghost {
+    animation: mark-ghost 620ms var(--ease-out) both;
+    animation-delay: calc(var(--i) * 110ms);
+  }
+  @keyframes mark-ghost {
+    0% { opacity: 0; translate: 96px 0; filter: blur(3px); }
+    35% { opacity: .5; }
+    100% { opacity: 0; translate: -96px 0; filter: blur(3px); }
+  }
+  .mark-stamp .mark-main {
+    animation: mark-stamp 520ms var(--ease-spring) 420ms both;
+  }
+  @keyframes mark-stamp {
+    from { opacity: 0; scale: 1.35; filter: blur(4px); }
+    to { opacity: 1; scale: 1; filter: blur(0); }
+  }
+
+  .mark-ripple .mark-ring {
+    animation: mark-ring 820ms var(--ease-out) both;
+  }
+  .mark-ripple .mark-ring-2 { animation-delay: 160ms; }
+  @keyframes mark-ring {
+    0% { opacity: .75; scale: .4; }
+    100% { opacity: 0; scale: 2.1; }
+  }
+  .mark-ripple .mark-main {
+    animation: mark-squash 700ms var(--ease-spring) both;
+  }
+  @keyframes mark-squash {
+    0% { scale: 1 1; }
+    16% { scale: 1.14 .86; }
+    40% { scale: .94 1.08; }
+    70% { scale: 1.02 .99; }
+    100% { scale: 1 1; }
+  }
+}

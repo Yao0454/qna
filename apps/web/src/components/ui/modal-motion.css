@@ -11,16 +11,16 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .workbench-dialog[data-state=open], .ws-dialog[open] {
-    animation: workbench-pop-in 220ms cubic-bezier(.2,.8,.2,1) both;
+    animation: workbench-pop-in 460ms cubic-bezier(.2,.9,.28,1) both;
   }
   .workbench-dialog[data-state=closed], .ws-dialog[open][data-closing] {
-    animation: workbench-pop-out 135ms ease-in both;
+    animation: workbench-pop-out 320ms cubic-bezier(.2,.9,.28,1) both;
     pointer-events: none;
   }
   .workbench-dialog-overlay[data-state=open], .ws-dialog[open]::backdrop {
-    animation: workbench-shade-in 180ms ease-out both;
+    animation: workbench-shade-in 380ms ease-out both;
   }
   .workbench-dialog-overlay[data-state=closed], .ws-dialog[open][data-closing]::backdrop {
-    animation: workbench-shade-out 135ms ease-in both;
+    animation: workbench-shade-out 300ms ease-out both;
   }
 }

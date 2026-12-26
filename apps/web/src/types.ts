@@ -67,6 +67,7 @@ export interface Turn {
   progress?: ProgressStep[];
   duration_ms?: number;
   citations?: Citation[];
+  vote?: 'up' | 'down' | null;
 }
 
 export interface Session {
