@@ -55,7 +55,7 @@ pnpm dev
 
 端口、模型目录、镜像版本等默认值在 `scripts/env.sh`，在根目录 `.env` 里覆盖。MinerU 默认用 CPU 解析，不占显存。两个 MCP 服务都启动后智能体才能对话。
 
-PDF、Docx 和 HTML 放进 `data/documents/` 后会自动入库，修改和删除也会同步到知识库。细节见 [services/knowledge](services/knowledge/README.md)。
+在网页的“设置 → 知识库管理”里上传文件，或把 PDF、Docx 和 HTML 放进 `data/documents/`，都会自动入库。修改和删除也会同步到知识库。细节见 [services/knowledge](services/knowledge/README.md)。
 
 服务在远程机器上时，用 SSH 转发端口后打开 http://127.0.0.1:5173 ：
 

@@ -244,12 +244,12 @@ export default function KnowledgePanel() {
         if (!alive.current || (err as Error)?.name === "AbortError") return;
         const message =
           err instanceof KnowledgeUnavailableError
-            ? "当前后端未开放 HTTP 上传接口，文件未上传"
+            ? "暂时连不上知识库服务，文件未上传"
             : err instanceof Error
               ? err.message
               : "上传失败";
         if (err instanceof KnowledgeUnavailableError)
-          setUnavailableMsg("当前后端未开放 HTTP 上传接口，文件未上传");
+          setUnavailableMsg("暂时连不上知识库服务");
         setLocalJobs((prev) =>
           prev.map((j) =>
             j.clientKey === tempKey ? { ...j, status: "failed", message } : j,
@@ -275,7 +275,7 @@ export default function KnowledgePanel() {
 
   const documents = status?.documents ?? [];
   const sourceFiles = status?.sourceFiles ?? [];
-  const serviceState = unavailableMsg
+  const serviceState = unavailableMsg || loadError
     ? "offline"
     : !status || isBusy(localJobs)
       ? "busy"
@@ -283,7 +283,9 @@ export default function KnowledgePanel() {
         ? "ready"
         : "offline";
   const serviceText = unavailableMsg
-    ? "管理接口未连接"
+    ? "知识库服务未连接"
+    : loadError
+      ? "知识库状态读取失败"
     : !status
       ? "正在读取状态…"
       : "知识库服务正常";
@@ -338,11 +340,10 @@ export default function KnowledgePanel() {
 
       {unavailableMsg && (
         <div className="kb-notice" role="status">
-          <strong>当前为预览或未接入状态</strong>
+          <strong>{unavailableMsg}</strong>
           <p>
-            {unavailableMsg}。项目原生入库方式是把 PDF / Docx 放入{" "}
-            <code>data/documents/</code>{" "}
-            后让助手入库；本面板未改动任何后端代码。
+            请确认入库服务已经启动。放进 <code>data/documents/</code>{" "}
+            的文件会在服务恢复后自动入库。
           </p>
         </div>
       )}

@@ -13,6 +13,7 @@ from pydantic import Field
 from . import config
 from .embedding import Embedder
 from .envelope import failure, success
+from .http_api import add_routes
 from .names import match_name
 from .pipeline import FileRejected, Pipeline
 from .store import KnowledgeStore
@@ -25,6 +26,7 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 
 def create_server(pipeline: Pipeline) -> FastMCP:
     server = FastMCP("knowledge-ingest", host="127.0.0.1", port=config.INGEST_PORT)
+    add_routes(server, pipeline)
 
     @server.tool(annotations=READ_ONLY)
     async def list_source_files() -> dict[str, Any]:

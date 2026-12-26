@@ -47,3 +47,11 @@ test('formatBytes produces readable sizes', () => {
   assert.equal(api.formatBytes(2048), '2.0 KB');
   assert.equal(api.formatBytes(3 * 1024 * 1024), '3.0 MB');
 });
+
+test('a stopped service is told apart from an error the service explains', async t => {
+  const reply = (body, status) => t.mock.method(globalThis, 'fetch', async () => new Response(body, { status }));
+  reply('', 500);
+  await assert.rejects(api.fetchKnowledgeStatus(), { name: 'KnowledgeUnavailableError' });
+  reply('{"error":{"message":"知识库暂时不可用"}}', 503);
+  await assert.rejects(api.fetchKnowledgeStatus(), { name: 'Error', message: '知识库暂时不可用' });
+});

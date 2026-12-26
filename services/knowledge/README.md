@@ -43,3 +43,15 @@ PDF / Docx / HTML ─► MinerU 解析 ─► 切片 ─► 向量化 ─► Qdr
 | `QNA_SYNC_SECONDS` | `10`，设为 `0` 关闭自动同步 |
 
 更换向量模型后，旧向量不能继续使用，需要换一个 `QNA_COLLECTION` 重新入库。
+
+## 网页管理接口
+
+“设置 → 知识库管理”面板使用，由 `knowledge-ingest` 提供（`http_api.py`），前端把 `/api/knowledge` 转发到它的端口。
+
+| 接口 | 作用 |
+| --- | --- |
+| `GET /api/knowledge/status` | 已入库文档、资料目录和各文件最近一次任务 |
+| `POST /api/knowledge/upload` | 表单字段 `file`，单个文件最大 50 MB。保存到资料目录并立即入库，返回任务 |
+| `GET /api/knowledge/jobs/{job_id}` | 一个任务的进度 |
+
+同名文件内容不同时返回 409，不覆盖原文件。失败时返回 `{"error": {"message": "说明"}}`。接口没有登录验证，只接受本机页面的请求。

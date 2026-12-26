@@ -1,6 +1,5 @@
-// Frontend-only HTTP adapter for the knowledge base settings panel.
-// Calls conventional REST endpoints (/api/knowledge/*) without changing backend code.
-// When a backend has not wired these HTTP routes yet, the UI surfaces an honest "not connected" state.
+// HTTP adapter for the knowledge base settings panel.
+// /api/knowledge/* is served by the ingest service (services/knowledge/src/knowledge/http_api.py).
 
 export type JobStatus = 'uploading' | 'queued' | 'parsing' | 'embedding' | 'storing' | 'done' | 'failed';
 
@@ -36,7 +35,7 @@ export interface KnowledgeStatus {
 }
 
 export class KnowledgeUnavailableError extends Error {
-  constructor(message = '知识库管理接口尚未在后端开放') {
+  constructor(message = '暂时连不上知识库服务') {
     super(message);
     this.name = 'KnowledgeUnavailableError';
   }
@@ -147,7 +146,8 @@ async function parseJsonResponse(res: Response): Promise<any> {
   const text = await res.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = null; }
-  if (res.status === 404 || res.status === 501) throw new KnowledgeUnavailableError();
+  // 服务自己的错误都带 JSON 说明；没有说明的 5xx 来自代理，表示入库服务没有启动。
+  if (res.status === 404 || res.status === 501 || (res.status >= 500 && !body)) throw new KnowledgeUnavailableError();
   if (!res.ok) {
     const detail = typeof body?.error === 'string' ? body.error : body?.error?.message ?? body?.message;
     throw new Error(detail || `请求失败（HTTP ${res.status}）`);
@@ -197,7 +197,7 @@ export function uploadKnowledgeFile(
       if (aborted) return;
       options.onProgress?.(100);
       const body = xhr.response ?? (() => { try { return JSON.parse(xhr.responseText); } catch { return null; } })();
-      if (xhr.status === 404 || xhr.status === 501) {
+      if (xhr.status === 404 || xhr.status === 501 || (xhr.status >= 500 && !body)) {
         reject(new KnowledgeUnavailableError());
         return;
       }
