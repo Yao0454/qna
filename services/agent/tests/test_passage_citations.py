@@ -30,7 +30,7 @@ PASSAGES = [
 
 def test_the_model_sees_one_marker_per_passage():
     text = result(PASSAGES).text
-    assert '"cite": "[1](#aaaa1111)"' in text and '"cite": "[2](#bbbb2222)"' in text
+    assert '"引用标记": "[1](#aaaa1111)"' in text and '"引用标记": "[2](#bbbb2222)"' in text
     assert "99999999" not in text and "ref_id" not in text
 
 

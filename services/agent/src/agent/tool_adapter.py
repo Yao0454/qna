@@ -115,13 +115,16 @@ def convert_result(result: CallToolResult) -> tuple[str, dict[str, Any]]:
         # *   每段原文带上自己的引用标记，模型照抄即可。不给出整个结果的编号，免得用错。
         key, rows = found
         marked = [
-            {**{k: v for k, v in row.items() if k != "ref_id"}, "cite": f"[{n}](#{row['ref_id']})"}
+            {
+                **{k: v for k, v in row.items() if k != "ref_id"},
+                "引用标记": f"[{n}](#{row['ref_id']})",
+            }
             for n, row in enumerate(rows, 1)
         ]
         content = json.dumps({**envelope["data"], key: marked}, ensure_ascii=False, indent=2)
         content += NOT_FOUND_HINT + (
             "\n\n如果用到了这些内容，每个用到它的句子、列表项和表格后面都要写引用标记："
-            "事实出自哪一段，就照抄那一段 cite 里的完整标记，包括方括号和井号。"
+            "事实出自哪一段，就把那一段的引用标记原样抄在后面，不要改动，也不要再套一层括号。"
             "一句话用到几段就依次写几个，没有用到的段落不要引用。"
         )
     else:
