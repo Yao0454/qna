@@ -46,11 +46,14 @@ elif ! exists logs; then
   tmux new-window -d -t "$S:" -n logs "$viewer"
 fi
 for name in "${start[@]}"; do
+  # 先切到要输密码的窗口再启动，免得盖掉它输完密码后的自动切换。
+  show=-d; if [ "$name" = vllm ] && [ -n "$need_sudo" ]; then show=; fi
   if exists "$name"; then
+    [ -n "$show" ] || tmux select-window -t "$S:$name"
     tmux respawn-window -k -t "$S:$name" "$(command_for "$name")"
   else
     # 同一步接上日志，避免漏掉最开头的几行。
-    tmux new-window -d -t "$S:" -n "$name" "$(command_for "$name")" \; \
+    tmux new-window $show -t "$S:" -n "$name" "$(command_for "$name")" \; \
       pipe-pane -t "$S:$name" "$(writer_for "$name")"
   fi
 done
@@ -62,7 +65,7 @@ for name in "${ALL[@]}"; do
 done
 
 echo "已启动：${start[*]:-没有需要启动的服务}"
-if [ -n "$need_sudo" ]; then tmux select-window -t "$S:vllm"; else tmux select-window -t "$S:logs"; fi
+[ -n "$need_sudo" ] || tmux select-window -t "$S:logs"
 if [ -n "${TMUX:-}" ]; then tmux switch-client -t "$S"
 elif [ -t 0 ] && [ -t 1 ]; then exec tmux attach -t "$S"
 else echo "查看日志：tmux attach -t $S"; fi
