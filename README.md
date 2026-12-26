@@ -41,7 +41,15 @@ pnpm dev
 
 ## 用脚本部署
 
-`scripts/` 里每个脚本启动一个服务。除 vLLM 用 Docker 外，其他都直接在本机前台运行，可以各开一个 tmux 窗口。所有端口只监听 `127.0.0.1`。
+`scripts/` 里每个脚本启动一个服务。除 vLLM 用 Docker 外，其他都直接在本机前台运行。所有端口只监听 `127.0.0.1`。
+
+```bash
+./scripts/start-all.sh           # 在 tmux 会话 qna 里启动全部服务，并打开合并日志
+./scripts/start-all.sh backend   # 重启指定的服务
+./scripts/logs.sh                # 单独查看合并日志，加 --all 连例行请求一起显示
+```
+
+`start-all.sh` 给每个服务开一个 tmux 窗口，`logs` 窗口显示全部服务的日志，每行前面标出来源，例如 `[vllm]`。日志同时保存在 `data/logs/`，每个文件最大 10 MB。重复运行只启动没有运行的服务。
 
 | 脚本 | 服务 | 地址 |
 |---|---|---|

@@ -12,6 +12,7 @@ from pydantic import Field
 from . import config
 from .embedding import Embedder
 from .envelope import failure, success
+from .logs import setup_logging
 from .names import match_name
 from .store import KnowledgeStore
 
@@ -83,5 +84,5 @@ def create_server(store: KnowledgeStore, embedder: Embedder) -> FastMCP:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO)
+    setup_logging()
     create_server(KnowledgeStore(), Embedder()).run(transport="streamable-http")

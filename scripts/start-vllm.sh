@@ -2,6 +2,7 @@
 # 用 Docker 启动两个 vLLM：对话模型和 embedding 模型。容器在后台运行。
 #   停止：sudo docker stop qna-chat qna-embed
 #   日志：sudo docker logs -f qna-chat
+# 加 --logs 时，就绪后继续显示两个容器的日志，Ctrl+C 只退出日志。
 # 改过配置后先删除旧容器再运行：sudo docker rm -f qna-chat qna-embed
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
@@ -36,3 +37,8 @@ serve qna-chat "$QNA_CHAT_PORT" "$QNA_LLM_PATH" "$QNA_LLM_MODEL" \
   --language-model-only --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder
 serve qna-embed "$QNA_EMBED_PORT" "$QNA_EMBED_PATH" "$QNA_EMBED_MODEL" \
   --runner pooling --max-model-len 4096 --gpu-memory-utilization "${QNA_EMBED_GPU:-0.09}" --max-num-seqs 16
+
+if [ "${1:-}" = --logs ]; then
+  "${docker[@]}" logs -f --tail 20 qna-embed 2>&1 </dev/null | sed -u 's/^/[embed] /' &
+  "${docker[@]}" logs -f --tail 20 qna-chat 2>&1
+fi

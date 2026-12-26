@@ -14,6 +14,7 @@ from . import config
 from .embedding import Embedder
 from .envelope import failure, success
 from .http_api import add_routes
+from .logs import setup_logging
 from .names import match_name
 from .pipeline import FileRejected, Pipeline
 from .store import KnowledgeStore
@@ -112,7 +113,7 @@ async def serve(server: FastMCP, sync: DirectorySync, seconds: float) -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO)
+    setup_logging()
     config.DOCS_DIR.mkdir(parents=True, exist_ok=True)
     pipeline = Pipeline(config.DOCS_DIR, store=KnowledgeStore(), embedder=Embedder())
     asyncio.run(serve(create_server(pipeline), DirectorySync(pipeline), config.SYNC_SECONDS))
