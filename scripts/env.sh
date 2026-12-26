@@ -19,7 +19,7 @@ QNA_QDRANT_URL="${QNA_QDRANT_URL:-http://127.0.0.1:$QNA_QDRANT_PORT}"
 QNA_EMBED_BASE_URL="${QNA_EMBED_BASE_URL:-http://127.0.0.1:$QNA_EMBED_PORT/v1}"
 QNA_MINERU_URL="${QNA_MINERU_URL:-http://127.0.0.1:$QNA_MINERU_PORT}"
 QNA_MCP_URL="${QNA_MCP_URL:-http://127.0.0.1:$QNA_SEARCH_PORT/mcp,http://127.0.0.1:$QNA_INGEST_PORT/mcp}"
-# 待入库的 PDF 和 Docx 放在这里。
+# 待入库的 PDF、Docx 和 HTML 放在这里。
 QNA_DOCS_DIR="${QNA_DOCS_DIR:-$ROOT/data/documents}"
 
 # 模型目录和对外的模型名。

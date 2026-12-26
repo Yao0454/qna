@@ -53,7 +53,7 @@ def create_server(store: KnowledgeStore, embedder: Embedder) -> FastMCP:
         passages = [
             {
                 "file_name": hit["file_name"],
-                # Word 没有固定页码，不返回以免误导。
+                # Word 和网页没有固定页码，不返回以免误导。
                 **(
                     {"page": hit["page_start"], "page_end": hit["page_end"]}
                     if hit["file_name"].lower().endswith(".pdf")

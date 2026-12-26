@@ -1,4 +1,4 @@
-"""入库 MCP 服务：把资料目录里的 PDF 和 Docx 送进知识库，并自动跟随目录变化。"""
+"""入库 MCP 服务：把资料目录里的 PDF、Docx 和 HTML 送进知识库，并自动跟随目录变化。"""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def create_server(pipeline: Pipeline) -> FastMCP:
 
     @server.tool(annotations=READ_ONLY)
     async def list_source_files() -> dict[str, Any]:
-        """列出资料目录里的 PDF 和 Docx 文件，并标明是否已经入库。
+        """列出资料目录里的 PDF、Docx 和 HTML 文件，并标明是否已经入库。
 
         目录里新增和修改的文件会自动入库，不需要逐个提交。
         """
@@ -51,7 +51,7 @@ def create_server(pipeline: Pipeline) -> FastMCP:
         ] = None,
         force: Annotated[bool, Field(description="内容没有变化时也重新解析")] = False,
     ) -> dict[str, Any]:
-        """把 PDF 或 Docx 解析、切片、向量化后写入知识库。仅在用户要求入库时使用。
+        """把 PDF、Docx 或 HTML 解析、切片、向量化后写入知识库。仅在用户要求入库时使用。
 
         目录里的文件平时会自动入库，这个工具用于立即处理、重试失败的文件或强制重新解析。
         多个文件放在同一次调用里提交。处理在后台进行并立即返回，大文件要几分钟。
@@ -61,7 +61,7 @@ def create_server(pipeline: Pipeline) -> FastMCP:
         available = pipeline.files()
         names = list(dict.fromkeys(file_names or available))
         if not names:
-            return failure("NO_FILES", "资料目录里没有 PDF 或 Docx 文件")
+            return failure("NO_FILES", "资料目录里没有 PDF、Docx 或 HTML 文件")
         files, rejected = [], []
         for name in names:
             try:

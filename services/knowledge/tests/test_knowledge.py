@@ -10,7 +10,7 @@ import pytest
 from knowledge import config, ingest_server, search_server
 from knowledge.chunking import Chunk
 from knowledge.embedding import BATCH, Embedder
-from knowledge.mineru import ParseError, parse_file
+from knowledge.mineru import ParseError, normalize_html, parse_file
 from knowledge.names import match_name
 from knowledge.pipeline import FileRejected, Pipeline
 from knowledge.store import KnowledgeStore
@@ -343,3 +343,20 @@ def test_service_addresses_must_be_local(monkeypatch):
     monkeypatch.setenv("QNA_MINERU_URL", "http://example.com:8002")
     with pytest.raises(ValueError, match="127.0.0.1"):
         config.local_url("QNA_MINERU_URL", "")
+
+
+def test_html_pages_are_listed_without_saved_page_assets(tmp_path):
+    (tmp_path / "通知_files").mkdir()
+    for name in ("通知.html", "旧版.HTM", "通知_files/saved_resource.html", "通知_files/附件.pdf"):
+        (tmp_path / name).write_bytes(b"x")
+    pipeline = Pipeline(tmp_path, store=None, embedder=None)
+    assert set(pipeline.files()) == {"通知.html", "旧版.HTM", "通知_files/附件.pdf"}
+    assert pipeline.resolve("旧版.HTM").name == "旧版.HTM"
+
+
+def test_undeclared_gbk_page_is_converted_and_others_are_untouched():
+    page = "<html><body>借阅规定</body></html>"
+    assert normalize_html(page.encode("gbk")) == page.encode()
+    declared = page.replace("<body>", '<meta charset="gb2312"><body>').encode("gbk")
+    for content in (page.encode(), declared, page.encode("utf-16"), b"\x81\xff\xff"):
+        assert normalize_html(content) == content

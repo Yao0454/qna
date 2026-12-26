@@ -2,7 +2,7 @@
 
 基于知识库的问答智能体，只回答与知识库内容有关的问题。后端用 LangGraph + deepagents 编排对话，通过 MCP 调用工具，以 SSE 流式返回回答、处理过程和引用；前端是 React 工作台，可在浏览器使用，也可用 Tauri 2 打包成桌面应用。
 
-知识库支持 PDF 和 Docx：文件经 MinerU 解析、切片、向量化后写入 Qdrant，由两个 MCP 服务提供入库和检索。
+知识库支持 PDF、Docx 和 HTML：文件经 MinerU 解析、切片、向量化后写入 Qdrant，由两个 MCP 服务提供入库和检索。
 
 ## 架构
 
@@ -55,7 +55,7 @@ pnpm dev
 
 端口、模型目录、镜像版本等默认值在 `scripts/env.sh`，在根目录 `.env` 里覆盖。MinerU 默认用 CPU 解析，不占显存。两个 MCP 服务都启动后智能体才能对话。
 
-PDF 和 Docx 放进 `data/documents/` 后会自动入库，修改和删除也会同步到知识库。细节见 [services/knowledge](services/knowledge/README.md)。
+PDF、Docx 和 HTML 放进 `data/documents/` 后会自动入库，修改和删除也会同步到知识库。细节见 [services/knowledge](services/knowledge/README.md)。
 
 服务在远程机器上时，用 SSH 转发端口后打开 http://127.0.0.1:5173 ：
 

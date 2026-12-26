@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import re
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ from . import config
 POLL_SECONDS = 1.0
 # *   单份文件最长等待时间。首次解析会加载模型，扫描件也比较慢。
 TIMEOUT_SECONDS = 3600
+HTML_SUFFIXES = {".html", ".htm"}
 FINISHED = {"completed", "partial", "failed", "canceled"}
 
 
@@ -33,6 +35,23 @@ def _json(response: httpx.Response) -> dict[str, Any]:
     return response.json()
 
 
+def normalize_html(content: bytes) -> bytes:
+    """没有声明编码的中文旧网页多为 GBK，解析服务会认成西文而乱码，这里先转成 UTF-8。"""
+    if content.startswith((b"\xff\xfe", b"\xfe\xff")) or re.search(
+        rb"<(?:meta|\?xml)[^>]*(?:charset|encoding)\s*=", content[:4096], re.IGNORECASE
+    ):
+        return content
+    try:
+        content.decode("utf-8")
+        return content
+    except UnicodeDecodeError:
+        pass
+    try:
+        return content.decode("gb18030").encode("utf-8")
+    except UnicodeDecodeError:
+        return content
+
+
 def read_result(content: bytes) -> dict[str, Any]:
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
@@ -47,6 +66,8 @@ async def parse_file(path: Path, *, client: httpx.AsyncClient | None = None) -> 
         async with httpx.AsyncClient(trust_env=False, timeout=120) as owned:
             return await parse_file(path, client=owned)
     content = await asyncio.to_thread(path.read_bytes)
+    if path.suffix.lower() in HTML_SUFFIXES:
+        content = normalize_html(content)
     request = {
         "files": [{"file_name": path.name, "bytes": len(content)}],
         "output_formats": ["default"],

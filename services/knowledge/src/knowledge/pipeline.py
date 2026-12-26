@@ -15,11 +15,11 @@ import httpx
 
 from .chunking import Chunk, split_document
 from .embedding import Embedder
-from .mineru import ParseError, parse_file
+from .mineru import HTML_SUFFIXES, ParseError, parse_file
 from .store import KnowledgeStore
 
 log = logging.getLogger(__name__)
-SUFFIXES = {".pdf", ".docx"}
+SUFFIXES = {".pdf", ".docx"} | HTML_SUFFIXES
 # *   内存里最多保留的任务记录数，超出后丢弃最早结束的。
 MAX_JOBS = 200
 
@@ -55,6 +55,13 @@ def file_version(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def is_page_asset(path: Path) -> bool:
+    """浏览器保存完整网页时，“标题_files”目录里的框架和广告页不是用户要的资料。"""
+    return path.suffix.lower() in HTML_SUFFIXES and any(
+        parent.name.endswith("_files") for parent in path.parents
+    )
+
+
 class Pipeline:
     """一次只处理一份文件，避免同时占用显存。任务记录只在内存里，重启后清空。"""
 
@@ -81,7 +88,7 @@ class Pipeline:
         if not path.is_relative_to(root):
             raise FileRejected("只能处理资料目录里的文件")
         if path.suffix.lower() not in SUFFIXES:
-            raise FileRejected("目前只支持 PDF 和 Docx 文件")
+            raise FileRejected("目前只支持 PDF、Docx 和 HTML 文件")
         if not path.is_file():
             raise FileRejected(f"资料目录里没有“{file_name}”")
         if path.stat().st_size == 0:
@@ -89,7 +96,7 @@ class Pipeline:
         return path
 
     def files(self) -> list[str]:
-        """资料目录里可以入库的文件，返回相对路径。跳过 Word 的临时文件。"""
+        """资料目录里可以入库的文件，返回相对路径。跳过临时文件和网页附件。"""
         if not self.docs_dir.is_dir():
             return []
         return sorted(
@@ -98,6 +105,7 @@ class Pipeline:
             if path.is_file()
             and path.suffix.lower() in SUFFIXES
             and not path.name.startswith(("~$", "."))
+            and not is_page_asset(path)
         )
 
     def submit(self, file_name: str, *, force: bool = False) -> Job:
