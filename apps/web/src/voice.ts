@@ -1,18 +1,6 @@
 import type { ProgressStep } from './types';
 
-/** 语音模式专属系统指令（按需求原文绑定到 mode === 'voice'）。 */
-export const VOICE_SYSTEM_PROMPT =
-  '当前为语音对话模式。请像和同学面对面说话一样，直接给出核心答案，严禁使用 Markdown 列表、编号、括号注释或长篇大论。' +
-  '每次回复严格控制在 2~3 句、60 字以内，只保留最关键的结论（如地点、时间、人数、费用）；' +
-  '其余次要细节（如电话、长流程）用一句简短的追问收尾，例如‘需要预约电话的话可以告诉我’。';
-
 export type VoicePhase = 'idle' | 'muted' | 'listening' | 'thinking' | 'speaking';
-
-/** 附加在最后一条用户消息内的语音短回复指令（兼容不开放 system 角色/额外 mode 字段的后端）。 */
-export function withVoiceInstruction(question: string): string {
-  const q = question.trim();
-  return `${q}\n\n【语音对话要求】${VOICE_SYSTEM_PROMPT}`;
-}
 
 /** 去除 Markdown、引用角标与链接语法，得到适合朗读与字幕展示的纯文本。 */
 export function cleanForSpeech(input: string): string {

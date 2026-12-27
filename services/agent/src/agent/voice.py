@@ -3,7 +3,7 @@
 from langchain.agents.middleware import AgentMiddleware, ModelRequest
 from langchain_core.messages import HumanMessage
 
-# *   网页端为兼容旧后端，也会把同样的要求接在提问后面，用这个标记识别。
+# *   旧版网页会把同样的要求接在提问后面，用这个标记识别。
 VOICE_MARK = "【语音对话要求】"
 VOICE_INSTRUCTION = (
     "当前为语音对话模式。请像和同学面对面说话一样，直接给出核心答案，"

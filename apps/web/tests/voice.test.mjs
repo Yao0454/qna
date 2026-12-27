@@ -12,25 +12,21 @@ const vite = await createServer({
 after(() => vite.close());
 
 const v = await vite.ssrLoadModule('/src/voice.ts');
-const { assistantRequest, streamAssistant, resetVoiceModeParamSupport } = await vite.ssrLoadModule('/src/local-chat.ts');
+const { assistantRequest } = await vite.ssrLoadModule('/src/local-chat.ts');
 
-test('voice instruction binds exact short-reply prompt and mode param', () => {
-  assert.match(v.VOICE_SYSTEM_PROMPT, /2~3 句、60 字以内/);
-  assert.match(v.VOICE_SYSTEM_PROMPT, /严禁使用 Markdown 列表/);
+test('voice requests carry mode and leave the question untouched', () => {
   const req = assistantRequest([], '创课工坊怎么预约？', undefined, undefined, true);
   assert.equal(req.mode, 'voice');
-  assert.ok(req.messages.at(-1).content.startsWith('创课工坊怎么预约？'));
-  assert.ok(req.messages.at(-1).content.includes(v.VOICE_SYSTEM_PROMPT));
+  assert.equal(req.messages.at(-1).content, '创课工坊怎么预约？');
 
   const threadId = 'a'.repeat(32);
   const resumed = assistantRequest([{ question: 'q', text: 'a', checkpointId: '00000000-0000-4000-8000-000000000001' }], '创课工坊', threadId, undefined, true);
   assert.equal(resumed.mode, 'voice');
   assert.equal(resumed.checkpoint_id, '00000000-0000-4000-8000-000000000001');
-  assert.ok(resumed.messages.at(-1).content.includes(v.VOICE_SYSTEM_PROMPT));
+  assert.equal(resumed.messages.at(-1).content, '创课工坊');
 
   const plain = assistantRequest([], '普通问题');
   assert.equal(plain.mode, undefined);
-  assert.equal(plain.messages.at(-1).content, '普通问题');
 });
 
 test('cleanForSpeech removes markdown and citation markers for TTS', () => {
@@ -61,33 +57,6 @@ test('describeVoiceAction shows only real query args and echo guard works', () =
   assert.equal(v.describeVoiceAction([]), '');
   assert.equal(v.isEchoOfSpeech('创课工坊在三楼', '创课工坊在三楼开放到九点半'), true);
   assert.equal(v.isEchoOfSpeech('那电话是多少', '创课工坊在三楼开放到九点半'), false);
-});
-
-test('streamAssistant retries without mode when strict backend rejects extra field, then caches support', async t => {
-  resetVoiceModeParamSupport();
-  const bodies = [];
-  t.mock.method(globalThis, 'fetch', async (_path, options) => {
-    const parsed = JSON.parse(options.body);
-    bodies.push(parsed);
-    if (parsed.mode) {
-      return new Response(JSON.stringify({ detail: [{ type: 'extra_forbidden', loc: ['body', 'mode'], msg: 'Extra inputs are not permitted' }] }), { status: 422 });
-    }
-    return new Response('event: token\ndata: {"text":"三楼"}\n\nevent: done\ndata: {}\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
-  });
-
-  const first = assistantRequest([], '在哪', undefined, undefined, true);
-  const chunks = [];
-  await streamAssistant(first, new AbortController().signal, (type, data) => { if (type === 'token') chunks.push(data.text); });
-  assert.equal(chunks.join(''), '三楼');
-  assert.equal(bodies.length, 2);
-  assert.equal(bodies[0].mode, 'voice');
-  assert.equal(bodies[1].mode, undefined);
-  assert.ok(bodies[1].messages.at(-1).content.includes(v.VOICE_SYSTEM_PROMPT));
-
-  // Second voice request in same session skips top-level mode (no repeated 422)
-  await streamAssistant(assistantRequest([], '再问', undefined, undefined, true), new AbortController().signal, () => {});
-  assert.equal(bodies.length, 3);
-  assert.equal(bodies[2].mode, undefined);
 });
 
 test('spoken sentences are taken as soon as they are complete', () => {
