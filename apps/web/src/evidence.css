@@ -212,6 +212,34 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.ev-excerpt-text[data-html="true"] { white-space: normal; }
+.ev-excerpt-text[data-html="true"][data-clamped="true"] {
+  display: block;
+  max-height: 92px;
+  overflow: hidden;
+}
+.ev-html-table-wrap { width: 100%; overflow-x: auto; }
+.ev-html-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ev-body-color);
+}
+.ev-html-table th,
+.ev-html-table td {
+  padding: 6px 8px;
+  border: 1px solid var(--ev-card-border);
+  text-align: left;
+  vertical-align: top;
+  min-width: 64px;
+  font-weight: 400;
+}
+.ev-html-table th {
+  background: var(--ev-query-bg);
+  font-weight: 600;
+  color: var(--ev-title-color);
+}
 .ev-excerpt-text mark {
   background: var(--ev-mark-bg);
   color: var(--ev-mark-color);

@@ -1,5 +1,6 @@
 import { agentFetch } from './agent-fetch';
 import type { AgentActivity, Citation, EvidenceField, Turn } from './types';
+import { withVoiceInstruction } from './voice';
 
 const imageOnlyText = '请查看这张图片。';
 
@@ -9,6 +10,7 @@ export interface AssistantRequest {
   thread_id?: string;
   checkpoint_id?: string;
   image?: { name: string; data_url: string };
+  mode?: 'voice';
 }
 
 class AssistantConnectionError extends Error {}
@@ -22,9 +24,10 @@ async function fetchAssistant(path: string, options: RequestInit) {
 }
 
 export function assistantRequest(
-  turns: Turn[], question: string, threadId?: string, image?: AssistantRequest['image'],
+  turns: Turn[], question: string, threadId?: string, image?: AssistantRequest['image'], voice = false,
 ): AssistantRequest {
-  const content = question || (image ? imageOnlyText : '');
+  const rawContent = question || (image ? imageOnlyText : '');
+  const content = voice ? withVoiceInstruction(rawContent) : rawContent;
   const messages: AssistantRequest['messages'] = [];
   let remaining = 8000;
   const completed = turns.filter(t => !t.pending && !t.stopped && !t.error && t.text.trim());
@@ -35,6 +38,7 @@ export function assistantRequest(
       ...(image && { image }),
       thread_id: threadId,
       checkpoint_id: checkpointId,
+      ...(voice && { mode: 'voice' as const }),
     };
   }
   for (const turn of completed.slice(-6).reverse()) {
@@ -46,7 +50,7 @@ export function assistantRequest(
     remaining -= size;
   }
   messages.push({ role: 'user', content });
-  return { messages, ...(threadId && { thread_id: threadId }), ...(image && { image }) };
+  return { messages, ...(threadId && { thread_id: threadId }), ...(image && { image }), ...(voice && { mode: 'voice' as const }) };
 }
 
 export interface AssistantEvents {
@@ -188,24 +192,50 @@ export async function streamAssistant(
   }
 }
 
+// 原生后端 AssistantRequest 开启 extra="forbid" 时会对顶层 mode 返回 422 extra_forbidden；
+// 记住该兼容性结果，后续语音请求只在消息 content 内携带语音指令，不再重复触发 422。
+let voiceModeParamAccepted: boolean | null = null;
+export function resetVoiceModeParamSupport(): void { voiceModeParamAccepted = null; }
+
+function withoutVoiceModeParam(body: AssistantRequest): AssistantRequest {
+  const { mode: _mode, ...rest } = body;
+  return rest;
+}
+
+function rejectsVoiceModeField(payload: unknown): boolean {
+  if (!isRecord(payload)) return false;
+  if (Array.isArray(payload.detail)) {
+    return payload.detail.some(d => isRecord(d) && Array.isArray(d.loc) && d.loc.includes('mode'));
+  }
+  const text = typeof payload.error === 'string' ? payload.error : typeof payload.detail === 'string' ? payload.detail : '';
+  return /mode/.test(text) && /extra|forbid|unexpected|extra_forbidden|字段/i.test(text);
+}
+
 async function streamAssistantOnce(
   body: AssistantRequest,
   signal: AbortSignal,
   onEvent: (...event: AssistantEvent) => void,
   replay = false,
 ) {
-  const response = replay ? await fetchAssistant(`/api/assistant/runs/${body.run_id}/events`, { signal }) : await fetchAssistant('/api/assistant', {
+  const effectiveBody = body.mode && voiceModeParamAccepted === false ? withoutVoiceModeParam(body) : body;
+  const response = replay ? await fetchAssistant(`/api/assistant/runs/${effectiveBody.run_id}/events`, { signal }) : await fetchAssistant('/api/assistant', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(effectiveBody),
     signal,
   });
   if (!response.ok) {
     if (response.status >= 500) throw new AssistantConnectionError('助手连接暂时不可用。');
     const payload: unknown = await response.json().catch(() => null);
+    if (!replay && body.mode && response.status === 422 && rejectsVoiceModeField(payload)) {
+      voiceModeParamAccepted = false;
+      return streamAssistantOnce(withoutVoiceModeParam(body), signal, onEvent, replay);
+    }
+    if (body.mode && response.status !== 422) voiceModeParamAccepted = true;
     const message = isRecord(payload) ? payload.error ?? payload.detail : null;
     throw new Error(typeof message === 'string' ? message : `助手请求失败（HTTP ${response.status}）。`);
   }
+  if (effectiveBody.mode) voiceModeParamAccepted = true;
   if (!response.headers.get('content-type')?.startsWith('text/event-stream') || !response.body) {
     throw new Error('服务没有返回事件流，请稍后重试。');
   }
@@ -232,14 +262,14 @@ async function streamAssistantOnce(
           const payload: unknown = JSON.parse(data);
           const checkpointId = isRecord(payload) ? payload.checkpoint_id : undefined;
           const receipt = imageReceipt || (replay && isRecord(payload) && payload.image_receipt === true);
-          if (body.thread_id && typeof checkpointId !== 'string' && (!receipt || body.checkpoint_id)) {
+          if (effectiveBody.thread_id && typeof checkpointId !== 'string' && (!receipt || effectiveBody.checkpoint_id)) {
             throw new Error('助手未返回本轮会话状态，请重试。');
           }
           return typeof checkpointId === 'string' ? checkpointId : undefined;
         }
         const event = parseEvent(type, JSON.parse(data));
         if (event?.[0] === 'message_start') {
-          imageReceipt = Boolean(body.image) && body.messages.at(-1)?.content === imageOnlyText
+          imageReceipt = Boolean(effectiveBody.image) && effectiveBody.messages.at(-1)?.content === imageOnlyText
             && event[1].image_input === 'text_only';
         }
         if (event) onEvent(...event);
