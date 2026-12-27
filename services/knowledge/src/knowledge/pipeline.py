@@ -17,11 +17,14 @@ from .chunking import Chunk, split_document
 from .embedding import Embedder
 from .mineru import HTML_SUFFIXES, ParseError, parse_file
 from .store import KnowledgeStore
+from .webpage import restore
 
 log = logging.getLogger(__name__)
 SUFFIXES = {".pdf", ".docx"} | HTML_SUFFIXES
 # *   内存里最多保留的任务记录数，超出后丢弃最早结束的。
 MAX_JOBS = 200
+#!   改了解析或切片的规则就加一，服务启动后会把已入库的文件全部重新处理。
+REVISION = 2
 
 
 class FileRejected(ValueError):
@@ -51,8 +54,9 @@ def embedding_text(file_name: str, chunk: Chunk) -> str:
 
 
 def file_version(path: Path) -> str:
+    """文件内容和处理规则都没变时，版本才相同。"""
     with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
+        return f"{REVISION}-{hashlib.file_digest(file, 'sha256').hexdigest()}"
 
 
 def is_page_asset(path: Path) -> bool:
@@ -161,6 +165,8 @@ class Pipeline:
         job.status, job.message = "parsing", "正在解析文档"
         structured = await self.parse(path)
         chunks = split_document(structured)
+        if path.suffix.lower() in HTML_SUFFIXES:
+            chunks = restore(await asyncio.to_thread(path.read_bytes), chunks)
         if not chunks:
             job.status, job.message = "failed", "没有解析出文字内容"
             return

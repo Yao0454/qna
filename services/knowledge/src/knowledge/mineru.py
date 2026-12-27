@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from . import config
+from .webpage import unwrap_forms
 
 POLL_SECONDS = 1.0
 # *   单份文件最长等待时间。首次解析会加载模型，扫描件也比较慢。
@@ -67,7 +68,7 @@ async def parse_file(path: Path, *, client: httpx.AsyncClient | None = None) -> 
             return await parse_file(path, client=owned)
     content = await asyncio.to_thread(path.read_bytes)
     if path.suffix.lower() in HTML_SUFFIXES:
-        content = normalize_html(content)
+        content = unwrap_forms(normalize_html(content))
     request = {
         "files": [{"file_name": path.name, "bytes": len(content)}],
         "output_formats": ["default"],

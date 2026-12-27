@@ -153,10 +153,14 @@ class KnowledgeStore:
             query_filter=models.Filter(must=[_match("file_name", file_name)])
             if file_name
             else None,
-            limit=limit,
+            limit=limit * 3,
             with_payload=True,
         )
+        #!   同一个网页常存了几份，相同的片段只留一条，免得挤掉别的内容。
+        distinct = {}
+        for point in result.points:
+            distinct.setdefault("".join(point.payload["text"].split()), point)
         return [
             {**point.payload, "id": str(point.id), "score": round(point.score, 4)}
-            for point in result.points
+            for point in list(distinct.values())[:limit]
         ]

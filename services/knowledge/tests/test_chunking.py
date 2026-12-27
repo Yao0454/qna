@@ -1,3 +1,5 @@
+import random
+
 from knowledge.chunking import LIMIT, OVERLAP, split_document
 
 
@@ -126,3 +128,58 @@ def test_html_table_continuation_gets_the_previous_header():
     rest = {**text("<table><tr><td>A2</td></tr></table>", "table"), "continues_prev": True}
     [chunk] = split_document({"pages": [page(0, text(first, "table")), page(1, rest)]})
     assert "<table><tr><th>编号</th></tr><tr><td>A2</td></tr></table>" in chunk.text
+
+
+def test_titles_without_body_are_never_lost():
+    """MinerU 把条文认成标题时，连续几条之间没有正文，以前只剩最后一条。"""
+    chunks = split_document(
+        {
+            "pages": [
+                page(
+                    0,
+                    title("目录管理办法", 1),
+                    title("第三章 目录编制", 2),
+                    title("第八条 数据目录按照统一标准编制。", 2),
+                    title("第九条 数据目录采用分层分类体系，", 2),
+                    title("第十条 纳入目录的资源应填写元数据，主要包括：", 2),
+                    text("（一）标识信息；"),
+                    title("第四章 维护", 2),
+                ),
+                page(1, title("第五章 监督", 2), title("附件", 1), title("一、说明", 2)),
+            ]
+        }
+    )
+    assert [(c.headings, c.text, c.page_start) for c in chunks] == [
+        (
+            ("目录管理办法", "第三章 目录编制"),
+            "第八条 数据目录按照统一标准编制。\n\n第九条 数据目录采用分层分类体系，\n\n"
+            "第十条 纳入目录的资源应填写元数据，主要包括：\n\n（一）标识信息；",
+            1,
+        ),
+        (("目录管理办法",), "第四章 维护", 1),
+        (("目录管理办法",), "第五章 监督", 2),
+        ((), "附件\n一、说明", 2),
+    ]
+
+
+def test_every_block_survives_any_order_of_titles():
+    """随机排列标题和正文，任何一段都不能丢。"""
+    draw = random.Random(0)
+    for _ in range(300):
+        blocks = [
+            title(f"标题{i}号", draw.randint(1, 4))
+            if draw.random() < 0.6
+            else text(f"正文{i}号" + "字" * draw.choice([0, 100, 700, 1500]))
+            for i in range(draw.randint(1, 12))
+        ]
+        chunks = split_document({"pages": [page(0, *blocks)]})
+        stored = "\n".join("\n".join([*c.headings, c.text]) for c in chunks)
+        assert all(f"{i}号" in stored for i in range(len(blocks)))
+        assert all(len(c.text) <= LIMIT for c in chunks)
+
+
+def test_short_opening_joins_the_first_section():
+    chunks = split_document(
+        {"pages": [page(0, text("原文地址：a.cn"), title("补卡", 1), text("费用" + "字" * 790))]}
+    )
+    assert [(c.headings, c.text[:12]) for c in chunks] == [(("补卡",), "原文地址：a.cn\n\n费")]

@@ -19,6 +19,10 @@ SENTENCE = re.compile(r".+?(?:[。！？!?；;\n]+|\.(?=\s)|$)", re.DOTALL)
 # *   Markdown 表头下面的分隔行，如 | --- | :-: |。
 RULE = re.compile(r"[\s|:-]*-[\s|:-]*")
 # *   PDF 里拉开字距的标题会被识别成“第 四 章”，这里匹配汉字之间的空格。
+# *   MinerU 常把“第八条 ……编制。”这样的整条条文认成标题。
+CLAUSE = re.compile(r"第\s*[〇零一二三四五六七八九十百\d]+\s*条|.*[。；;，,]$", re.DOTALL)
+# *   第一个标题之前的网址、发布单位等短文字并入后面的正文，不单独成块。
+PREAMBLE = 200
 HAN_GAP = re.compile(r"(?<=[\u4e00-\u9fff]) +(?=[\u4e00-\u9fff])")
 
 
@@ -139,7 +143,10 @@ def _split_long(text: str) -> list[str]:
 def split_document(structured: dict[str, Any]) -> list[Chunk]:
     """按阅读顺序切片。遇到标题就开始新块，标题路径保存在 headings 里。"""
     chunks: list[Chunk] = []
-    path: list[tuple[int, str]] = []
+    # *   当前位置的各级标题：级别、文字、所在页。
+    path: list[tuple[int, str, int]] = []
+    # *   path 里前多少级标题已经跟着某一块正文保存下来。
+    used = 0
     buffer: list[str] = []
     pages: list[int] = []
     # *   上一个正文块的类型，以及最近一张表的表头，用来接上被分页断开的内容。
@@ -147,11 +154,26 @@ def split_document(structured: dict[str, Any]) -> list[Chunk]:
     header: str | None = None
 
     def flush() -> None:
+        nonlocal used
         if buffer:
             text = "\n\n".join(buffer)
-            chunks.append(Chunk(text, pages[0], pages[-1], tuple(title for _, title in path)))
+            chunks.append(Chunk(text, pages[0], pages[-1], tuple(title for _, title, _ in path)))
+            used = len(path)
         buffer.clear()
         pages.clear()
+
+    def leave(level: int) -> None:
+        """离开同级和下级标题。其中没有正文的不会出现在任何一块里，要单独保存。"""
+        nonlocal used
+        kept = sum(depth < level for depth, _, _ in path)
+        start = max(used, kept)
+        if lost := path[start:]:
+            text = "\n".join(title for _, title, _ in lost)
+            above = tuple(title for _, title, _ in path[:start])
+            chunks.append(Chunk(text, lost[0][2], lost[-1][2], above))
+            used = kept
+        used = min(used, kept)
+        del path[kept:]
 
     for page in structured.get("pages") or []:
         number = int(page.get("page_idx", 0)) + 1
@@ -166,25 +188,27 @@ def split_document(structured: dict[str, Any]) -> list[Chunk]:
             text = _block_text(block)
             if not text or kind in SKIPPED:
                 continue
+            if kind in TITLES and CLAUSE.match(text):
+                kind = "text"
             previous = kind
             if kind in TITLES:
-                flush()
+                if path or sum(map(len, buffer)) > PREAMBLE:
+                    flush()
                 level = 0 if kind == "doc_title" else int(block.get("level") or 1)
-                while path and path[-1][0] >= level:
-                    path.pop()
-                path.append((level, _title(text)))
+                leave(level)
+                path.append((level, _title(text), number))
                 continue
             if continued and kind == "text" and buffer and len(buffer[-1]) + len(text) < LIMIT:
                 buffer[-1] = _join(buffer[-1], text)
                 pages.append(number)
                 continue
             for part in _split_long(text):
-                if buffer and sum(map(len, buffer)) + len(part) > TARGET:
+                size = sum(map(len, buffer))
+                opening = not chunks and size <= PREAMBLE
+                if buffer and size + len(part) > (LIMIT if opening else TARGET):
                     flush()
                 buffer.append(part)
                 pages.append(number)
     flush()
-    #!   只有标题没有正文的文档（例如目录页或封面）也要能被检索到。
-    if not chunks and path:
-        chunks.append(Chunk("\n".join(title for _, title in path), 1, 1, ()))
+    leave(-1)
     return chunks
