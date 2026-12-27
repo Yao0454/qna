@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { create } from 'zustand';
 import type { Citation, ProgressStep, Theme, Turn } from './types';
-import { ArrowDown, ArrowUp, BookOpen, CircleHelp, Layers, Menu, PanelLeftOpen, Settings, Square, SquarePen, UserRound } from 'lucide-react';
+import { ArrowDown, ArrowUp, AudioLines, BookOpen, CircleHelp, Layers, Menu, Mic, MicOff, PanelLeftOpen, Settings, Square, SquarePen, UserRound, X } from 'lucide-react';
 import ThemeIcon from './components/ThemeIcon';
+import VoiceMode, { type VoiceModeHandle } from './components/VoiceMode';
 import { SlidingPanel } from './components/SlidingPanel';
 import Sidebar from './Sidebar';
 import SettingsDialog from './Settings';
@@ -79,6 +80,10 @@ const useWorkspace = create<WorkspaceState>(set => ({
 function App() {
   const isMobile = useIsMobile();
   const [accountOpen, setAccountOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  const [voiceLiveSpeech, setVoiceLiveSpeech] = useState('');
+  const voiceRef = useRef<VoiceModeHandle>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('personalization');
   const [initial] = useState(loadHistory);
   const [sessions, setSessions] = useState(initial.sessions);
@@ -139,14 +144,17 @@ function App() {
       if (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey) && !historyOpen) {
         e.preventDefault(); setSearchOnOpen(true); setHistoryOpen(true);
       }
-      if (e.key === 'Escape' && !document.querySelector('dialog[open], [role="dialog"][data-state="open"]')) {
-        if (selection) dismissEvidence();
-        else if (!desktop()) setHistoryOpen(false);
+      if (e.key === 'Escape') {
+        if (voiceOpen) { e.preventDefault(); closeVoice(); return; }
+        if (!document.querySelector('dialog[open], [role="dialog"][data-state="open"]')) {
+          if (selection) dismissEvidence();
+          else if (!desktop()) setHistoryOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [historyOpen, selection]);
+  }, [historyOpen, selection, voiceOpen]);
   useEffect(() => {
     const node = scroll.current;
     if (!node) return;
@@ -245,9 +253,11 @@ function App() {
     try { setImage(checkImage(file)); setImageError(''); }
     catch (error) { setImageError(error instanceof Error ? error.message : '读取图片失败。'); }
   }
-  async function send(question = input.trim(), retry: Turn | null = null) {
-    const file = retry ? null : image;
-    if (request.current || (!question && !file && !retry?.image)) return;
+  async function send(question = input.trim(), retry: Turn | null = null, voice = false,
+    onUpdate?: (text: string, steps: ProgressStep[]) => void, onTurnCreated?: (turnId: string) => void,
+  ): Promise<{ turnId: string; text: string; citations: Citation[]; error?: string } | undefined> {
+    const file = retry || voice ? null : image;
+    if (request.current || (!question && !file && !retry?.image)) return undefined;
     const sid = active ?? newLocalId();
     const tid = retry?.id ?? newLocalId();
     const runId = newLocalId();
@@ -271,7 +281,7 @@ function App() {
           request.current = null; setRunning(false);
           setImageError(file ? '图片保存失败，检查本机存储后可再次发送。' : '无法读取之前的图片，请重新添加。');
         }
-        return;
+        return undefined;
       }
     }
     const turn: Turn = { id: tid, runId, question, text: '', pending: true, image: attachment };
@@ -280,12 +290,55 @@ function App() {
       const nextTurns = retry && old ? old.turns.map(t => t.id === tid ? turn : t) : [...(old?.turns ?? []), turn];
       return [{ id: sid, title: old && !hasDefaultTitle(old) ? old.title : defaultTitle(nextTurns[0]), turns: nextTurns }, ...list.filter(s => s.id !== sid)];
     });
-    setActive(sid); setSelection(null); if (!retry) { setInput(''); setImage(null); }
+    setActive(sid); setSelection(null); if (!retry && !voice) { setInput(''); setImage(null); }
+    onTurnCreated?.(tid);
     pinned.current = true;
     const preceding = retry ? turns.slice(0, turns.findIndex(t => t.id === retry.id)) : turns;
-    const body: AssistantRequest = { ...assistantRequest(preceding, question, sid, upload), run_id: runId };
-    await consume(sid, tid, runId, body, false, controller);
+    const body: AssistantRequest = { ...assistantRequest(preceding, question, sid, upload, voice), run_id: runId };
+    const res = await consume(sid, tid, runId, body, false, controller, onUpdate);
+    return { turnId: tid, text: res.text, citations: res.citations, error: res.error };
   }
+
+  async function sendVoice(question: string, onUpdate: (text: string, steps: ProgressStep[]) => void, onTurnCreated?: (turnId: string) => void) {
+    if (request.current) await stop();
+    return send(question, null, true, onUpdate, onTurnCreated);
+  }
+
+  function discardVoiceTurn(tid: string) {
+    const current = request.current;
+    if (current?.tid === tid) {
+      current.controller.abort();
+      request.current = null;
+      setRunning(false);
+      void stopRun(current.runId).catch(() => {});
+    }
+    // 尚未产出正文的半截提问直接移除（由合并后的新气泡接替）；若已有部分正文则保留为已停止记录
+    setSessions(list => list.map(s => ({
+      ...s,
+      turns: s.turns.filter(t => !(t.id === tid && !t.text.trim())).map(t => t.id === tid ? { ...t, pending: false, stopped: true } : t),
+    })));
+  }
+
+  function openVoice() {
+    // 保持左侧栏、顶栏与聊天历史位置不动，语音控制内嵌到输入框上方
+    setAccountOpen(false);
+    setSelection(null);
+    setVoiceMuted(false);
+    setVoiceLiveSpeech('');
+    pinned.current = true;
+    if (request.current) void stop();
+    setVoiceOpen(true);
+  }
+
+  function closeVoice() {
+    voiceRef.current?.flushPending();
+    setVoiceOpen(false);
+    setVoiceLiveSpeech('');
+  }
+
+  useEffect(() => {
+    if (voiceLiveSpeech && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [voiceLiveSpeech]);
 
   useEffect(() => {
     if (active && latest?.pending && latest.runId && !request.current) {
@@ -295,13 +348,15 @@ function App() {
 
   async function consume(sid: string, tid: string, runId: string, body: AssistantRequest, replay: boolean,
     controller = new AbortController(),
-  ) {
+    onUpdate?: (text: string, steps: ProgressStep[]) => void,
+  ): Promise<{ text: string; citations: Citation[]; error?: string }> {
     const startedAt = request.current?.controller === controller ? request.current.startedAt : performance.now();
     request.current = { sid, tid, runId, controller, startedAt, submitted: true };
     setRunning(true);
     const progress = new Map<string, ProgressStep>();
     const citations = new Map<string, Citation>();
     let text = '';
+    let failure: string | undefined;
     try {
       const checkpointId = await streamAssistant(body, controller.signal, (type, data) => {
         if (request.current?.controller !== controller) return;
@@ -325,8 +380,8 @@ function App() {
             patch(sid, tid, { progressTextId: data.id, progressText: data.text, progress: [...progress.values()] });
           }
         }
-        if (type === 'token') { text += data.text; patch(sid, tid, { text }); }
-        if (type === 'token_reset') { text = ''; patch(sid, tid, { text }); }
+        if (type === 'token') { text += data.text; patch(sid, tid, { text }); onUpdate?.(text, [...progress.values()]); }
+        if (type === 'token_reset') { text = ''; patch(sid, tid, { text }); onUpdate?.(text, [...progress.values()]); }
         if (type === 'activity') {
           const key = data.kind + ':' + data.id;
           progress.set(key, { ...progress.get(key), ...data, step_id: key, activity_id: data.id });
@@ -337,6 +392,7 @@ function App() {
           const prior = progress.get(key) ?? { step_id: key, name: key, status: 'start' };
           progress.set(key, { ...prior, ...data });
           patch(sid, tid, { progress: [...progress.values()] });
+          onUpdate?.(text, [...progress.values()]);
         }
         if (type === 'citation') {
           citations.set(data.ref_id, { ref: data.ref_id, ...data.target });
@@ -345,12 +401,16 @@ function App() {
       }, replay);
       if (request.current?.controller === controller) patch(sid, tid, { checkpointId });
     } catch (err) {
-      if (!controller.signal.aborted) patch(sid, tid, { error: err instanceof Error ? err.message : '回复中断，请重试。' });
+      if (!controller.signal.aborted) {
+        failure = err instanceof Error ? err.message : '回复中断，请重试。';
+        patch(sid, tid, { error: failure });
+      }
     } finally {
       if (request.current?.controller === controller) {
         patch(sid, tid, { pending: false, duration_ms: performance.now() - request.current.startedAt });
         request.current = null; setRunning(false);
       }
+      return { text, citations: [...citations.values()], error: failure };
     }
   }
   function openSettingsAt(tab: SettingsTab) {
@@ -392,7 +452,7 @@ function App() {
         <button className="icon-button theme-toggle" aria-label="切换明暗主题" title="切换明暗主题" onClick={() => setTheme(theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark')}><ThemeIcon sun={theme === 'dark'} /></button></div>
       </header>}
       <div className={'chat-body ' + (session ? 'has-session' : 'is-empty')}>
-      {session ? <div key={session.id} className="chat-scroll route-content" ref={scroll}
+      {session || (voiceOpen && voiceLiveSpeech) ? <div key={session ? session.id : 'voice-draft'} className="chat-scroll route-content" ref={scroll}
         onWheel={e => {
           if (e.deltaY < -1) pinned.current = false;
           else if (e.deltaY > 1) {
@@ -410,10 +470,15 @@ function App() {
         <section aria-label="对话" className="messages chat-width">{turns.map(t => <div key={t.id}><ConversationTurn turn={t} running={running && t === latest} onInspect={inspect}
           onRetry={!running && t === latest ? () => void send(t.question, t) : undefined}
           onEdit={!running && t === latest && !t.pending ? question => { void send(question, t); } : undefined}
-          onVote={vote => patch(session.id, t.id, { vote })} /></div>)}</section>
+          onVote={vote => { if (session) patch(session.id, t.id, { vote }); }} /></div>)}
+          {voiceOpen && voiceLiveSpeech ? <div className="user-message voice-live-bubble" data-live-speech="true">{voiceLiveSpeech}</div> : null}
+        </section>
       </div> : <div key="welcome" className="welcome chat-width route-content"><InkJumpMark replayKey={greetingSeed} /><h1>{greeting}</h1></div>}
       <div className="composer-dock"><div className="composer-area chat-width">
         {session && showJumpBottom && <button type="button" className="jump-to-bottom" aria-label="回到底部" title="回到底部" onClick={jumpToBottom}><ArrowDown size={16} /></button>}
+        <div className="voice-dock-slot" data-open={voiceOpen || undefined} inert={!voiceOpen}>
+          {voiceOpen && <VoiceMode ref={voiceRef} muted={voiceMuted} onMutedChange={setVoiceMuted} onLiveSpeech={setVoiceLiveSpeech} onDiscardTurn={discardVoiceTurn} onSendVoice={sendVoice} />}
+        </div>
         {isMobile ? <form className="composer m-composer" onSubmit={e => { e.preventDefault(); send(); }}>
           {image && <ImagePreview blob={image} name={image.name} onRemove={() => { setImage(null); setImageError(''); }} />}
           <div className="m-composer-row">
@@ -424,8 +489,14 @@ function App() {
             }} onKeyDown={e => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
             }} />
-            {running ? <button className="send m-send" type="button" onClick={stop} aria-label="停止生成"><Square size={14} fill="currentColor" /></button>
-              : <button className="send m-send" type="submit" disabled={!input.trim() && !image} aria-label="发送消息"><ArrowUp size={20} /></button>}
+            {voiceOpen ? <>
+              <button type="button" className="voice-round-btn voice-mic-btn" data-muted={voiceMuted} aria-label={voiceMuted ? '开麦' : '静音'} title={voiceMuted ? '开麦' : '静音'} onClick={() => setVoiceMuted(m => !m)}>{voiceMuted ? <MicOff size={17} /> : <Mic size={17} />}</button>
+              <button type="button" className="voice-round-btn voice-close-btn" aria-label="结束语音对话" title="结束语音对话" onClick={closeVoice}><X size={18} /></button>
+            </> : <>
+              <button type="button" className="voice-entry-btn" aria-label="语音对话" title="语音对话" onClick={openVoice}><AudioLines size={18} /></button>
+              {running ? <button className="send m-send" type="button" onClick={stop} aria-label="停止生成"><Square size={14} fill="currentColor" /></button>
+                : <button className="send m-send" type="submit" disabled={!input.trim() && !image} aria-label="发送消息"><ArrowUp size={20} /></button>}
+            </>}
           </div>
         </form> : <form className="composer" onSubmit={e => { e.preventDefault(); send(); }}>
         {image && <ImagePreview blob={image} name={image.name} onRemove={() => { setImage(null); setImageError(''); }} />}
@@ -437,10 +508,16 @@ function App() {
         }} />
         <div className="composer-tools">
         <AddImage onSelect={attach} disabled={running} />
-        {running ? <button className="send" type="button" onClick={stop} aria-label="停止生成"><Square size={15} fill="currentColor" /></button> : <button className="send" type="submit" disabled={!input.trim() && !image} aria-label="发送消息"><ArrowUp size={19} /></button>}</div>
+        {voiceOpen ? <>
+          <button type="button" className="voice-round-btn voice-mic-btn" data-muted={voiceMuted} aria-label={voiceMuted ? '开麦' : '静音'} title={voiceMuted ? '开麦' : '静音'} onClick={() => setVoiceMuted(m => !m)}>{voiceMuted ? <MicOff size={17} /> : <Mic size={17} />}</button>
+          <button type="button" className="voice-round-btn voice-close-btn" aria-label="结束语音对话" title="结束语音对话" onClick={closeVoice}><X size={18} /></button>
+        </> : <>
+          <button type="button" className="voice-entry-btn" aria-label="语音对话" title="语音对话" onClick={openVoice}><AudioLines size={18} /></button>
+          {running ? <button className="send" type="button" onClick={stop} aria-label="停止生成"><Square size={15} fill="currentColor" /></button> : <button className="send" type="submit" disabled={!input.trim() && !image} aria-label="发送消息"><ArrowUp size={19} /></button>}
+        </>}</div>
       </form>}
       {imageError && <p className="attachment-error" role="alert">{imageError}</p>}
-      {!session && !image && (isMobile
+      {!voiceOpen && !session && !image && (isMobile
         ? <nav className="m-starter-chips" aria-label="示例问题">{starters.map(([Icon, label, question]) => <button type="button" key={label} onClick={() => void send(question)}><Icon size={13} /><span>{label}</span></button>)}</nav>
         : <nav className="starters" aria-label="示例问题">{starters.map(([Icon, label, question]) => <button key={label} onClick={() => void send(question)}><span className="starter-tag"><Icon size={14} />{label}</span><span className="starter-question">{question}</span></button>)}</nav>)}
       {storageError && <p className="storage-warning" role="alert">无法在本机保存会话，关闭窗口后本次内容将丢失。</p>}
