@@ -4,6 +4,16 @@
 .run-toggle:hover { background: var(--muted-surface); color: var(--ink); }
 
 .run-meta { flex: none; padding-inline-start: 8px; border-inline-start: 1px solid var(--border); font-size: 11px; line-height: 1; white-space: nowrap; }
+.run-timer { font-variant-numeric: tabular-nums; }
+.run-digit { display: inline-block; position: relative; }
+.run-digit > span { display: inline-block; }
+.run-digit > .run-digit-leave { display: none; position: absolute; top: 0; left: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .run-digit > .run-digit-enter { animation: run-digit-enter .35s var(--ease-panel, cubic-bezier(.2,.9,.28,1)) both; }
+  .run-digit > .run-digit-leave { display: inline-block; animation: run-digit-leave .35s var(--ease-panel, cubic-bezier(.2,.9,.28,1)) both; }
+  @keyframes run-digit-enter { from { transform: translateY(.85em) scale(.7); opacity: 0; filter: blur(2px); } }
+  @keyframes run-digit-leave { to { transform: translateY(-.85em) scale(.7); opacity: 0; filter: blur(2px); } }
+}
 .run-chevron, .run-row-chevron { flex: none; transition: transform .34s var(--ease-panel, cubic-bezier(.2,.9,.28,1)); }
 .run-toggle[aria-expanded=true] .run-chevron, .run-row-detail[open] .run-row-chevron { transform: rotate(90deg); }
 .thinking-dots { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); height: 12px; }

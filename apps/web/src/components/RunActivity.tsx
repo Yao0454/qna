@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Brain, BookOpen, Check, ChevronRight, CircleAlert, FileText, Plug, Square, Wrench } from 'lucide-react';
 import { TOOL_LABELS, reportText } from '../display';
 import type { Citation, ProgressStep, Turn } from '../types';
@@ -86,6 +86,31 @@ function StageSlot({ text }: { text: string }) {
   </span>;
 }
 
+/** 单个数位：换数时旧数字上滑淡出，新数字从下方滑入。 */
+function RollingDigit({ char, appear }: { char: string; appear: boolean }) {
+  const [digit, setDigit] = useState<{ current: string; previous: string | null }>(
+    { current: char, previous: appear ? '' : null });
+  if (digit.current !== char) setDigit({ current: char, previous: digit.current });
+  return <span className="run-digit">
+    {digit.previous && <span key={'from-' + digit.previous} className="run-digit-leave">{digit.previous}</span>}
+    <span key={digit.current} className={digit.previous === null ? undefined : 'run-digit-enter'}>{digit.current}</span>
+  </span>;
+}
+
+function RollingSeconds({ seconds }: { seconds: string }) {
+  // 首次显示保持静止，之后进位新增的数位（9 → 10）也要滚入
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; }, []);
+  const digits = seconds.split('');
+  return <time className="run-meta run-timer">
+    <span className="sr-only">{seconds} 秒</span>
+    <span aria-hidden="true">
+      {/* 按从右数的位置作 key，进位时个位仍是同一个元素 */}
+      {digits.map((char, i) => <RollingDigit key={digits.length - i} char={char} appear={mounted.current} />)} 秒
+    </span>
+  </time>;
+}
+
 export default function RunActivity({ turn, running, onEvidence }: {
   turn: Turn; running: boolean; onEvidence: (ref: string) => void;
 }) {
@@ -98,17 +123,18 @@ export default function RunActivity({ turn, running, onEvidence }: {
   const thinkingMs = thinkingSteps.reduce((sum, row) => sum + (row.duration_ms ?? 0), 0);
   const count = records.length;
   const activeId = current?.step_id;
-  const [elapsedMs, setElapsedMs] = useState(0);
+  const [timer, setTimer] = useState({ id: '', seconds: '0.0' });
+  const elapsedSeconds = timer.id === activeId ? timer.seconds : '0.0';
   useEffect(() => {
-    if (!running || !activeId) {
-      setElapsedMs(0);
-      return;
-    }
+    if (!running || !activeId) return;
     const startedAt = performance.now();
-    const update = () => setElapsedMs(performance.now() - startedAt);
-    update();
-    const timer = window.setInterval(update, 250);
-    return () => window.clearInterval(timer);
+    const interval = window.setInterval(
+      // 每半秒跳一次；按半秒取整，避免定时器抖动造成 0.4、0.9 这类读数
+      () => setTimer({ id: activeId, seconds: (Math.round((performance.now() - startedAt) / 500) / 2).toFixed(1) }), 500);
+    return () => {
+      window.clearInterval(interval);
+      setTimer({ id: '', seconds: '0.0' });
+    };
   }, [activeId, running]);
   if (!running && !count && turn.duration_ms === undefined) return null;
   const liveNote = turn.progressTextId?.startsWith('thinking-') ? turn.progressText : undefined;
@@ -118,7 +144,7 @@ export default function RunActivity({ turn, running, onEvidence }: {
     {running && <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>}
     {summary && <StageSlot text={summary} />}
     {!running && thinkingMs > 0 && <span className="run-meta">分析 {duration(thinkingMs)}</span>}
-    {running && current?.kind === 'thinking' && <time className="run-meta">{duration(elapsedMs)}</time>}
+    {running && current?.kind === 'thinking' && <RollingSeconds key={activeId} seconds={elapsedSeconds} />}
     {!running && count > 0 && <span className="run-meta">{count} 个步骤</span>}
     {!running && turn.duration_ms !== undefined && <time className="run-meta">{duration(turn.duration_ms)}</time>}
     {count > 0 && <ChevronRight className="run-chevron" size={13} aria-hidden="true" />}
