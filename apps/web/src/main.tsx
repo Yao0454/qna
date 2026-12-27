@@ -414,7 +414,7 @@ function App() {
     }
   }
   function openSettingsAt(tab: SettingsTab) {
-    setHistoryOpen(false);
+    if (!desktop()) setHistoryOpen(false);
     setAccountOpen(false);
     setSettingsTab(tab);
     setSettingsOpen(true);
