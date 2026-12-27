@@ -3,8 +3,9 @@
 import asyncio
 import logging
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager, closing, suppress
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -115,25 +116,46 @@ async def speak(request: SpeakRequest):
         raise HTTPException(503, "朗读的人太多，请稍后再试")
     state.waiting += 1
     loop = asyncio.get_running_loop()
-    chunks = state.synthesizer.speak(request.text)
+    chunks: asyncio.Queue[bytes | Exception | None] = asyncio.Queue()
+    stop = threading.Event()
+
+    def finish(result):
+        state.waiting -= 1
+        chunks.put_nowait(result)
+
+    #!   整句在合成线程里一次做完。分段提交的话，两句会在同一个线程上交错，
+    #!   网速慢的客户端也会让后面的人一直等。
+    def synthesize():
+        result = None
+        try:
+            with closing(state.synthesizer.speak(request.text)) as stream:
+                for pcm in stream:
+                    if stop.is_set():
+                        break
+                    loop.call_soon_threadsafe(chunks.put_nowait, pcm)
+        except Exception as exc:
+            log.error("朗读失败：%s", exc)
+            result = exc
+        loop.call_soon_threadsafe(finish, result)
+
+    state.voice.submit(synthesize)
     try:
         # *   第一段出来后才开始响应，合成失败时能返回明确的错误。
-        first = await loop.run_in_executor(state.voice, next, chunks, None)
-    except Exception as exc:
-        state.waiting -= 1
-        log.error("朗读失败：%s", exc)
-        raise HTTPException(503, "朗读暂时不可用") from exc
+        first = await chunks.get()
+    except asyncio.CancelledError:
+        stop.set()
+        raise
+    if isinstance(first, Exception):
+        raise HTTPException(503, "朗读暂时不可用") from first
 
     async def body():
+        pcm = first
         try:
-            if first:
-                yield first
-            while (pcm := await loop.run_in_executor(state.voice, next, chunks, None)) is not None:
+            while isinstance(pcm, bytes):
                 yield pcm
+                pcm = await chunks.get()
         finally:
-            #!   关闭也要在合成线程里做：客户端断开时，那边可能正在生成这一段。
-            state.waiting -= 1
-            state.voice.submit(chunks.close)
+            stop.set()
 
     return StreamingResponse(
         body(),

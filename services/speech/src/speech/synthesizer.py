@@ -4,7 +4,6 @@ import ctypes
 import importlib.util
 import logging
 import os
-import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -40,7 +39,10 @@ def load_native() -> str | None:
 
 
 class Synthesizer:
-    """用到时才加载模型（约 2 秒），闲置后释放显存，留给显卡上的其他程序。"""
+    """用到时才加载模型（约 2 秒），闲置后释放显存，留给显卡上的其他程序。
+
+    不能多线程同时使用，由 server 的单个合成线程依次调用。
+    """
 
     sample_rate = 24000
 
@@ -55,13 +57,10 @@ class Synthesizer:
         self.library = load_native()
         self.engine = None
         self.used_at = 0.0
-        #!   一个模型同一时刻只合成一句，别的句子在这里排队。
-        self.lock = threading.Lock()
 
     def prepare(self) -> None:
         """提前加载，用户第一次提问就不用等。"""
-        with self.lock:
-            self._load()
+        self._load()
 
     def _load(self) -> None:
         self.used_at = time.monotonic()
@@ -79,12 +78,11 @@ class Synthesizer:
 
     def release(self, idle_seconds: float) -> None:
         """闲置超过这么久就释放模型。"""
-        with self.lock:
-            if self.engine is None or time.monotonic() - self.used_at < idle_seconds:
-                return
-            self.engine.close()
-            self.engine = None
-            log.info("语音合成闲置，已释放显存")
+        if self.engine is None or time.monotonic() - self.used_at < idle_seconds:
+            return
+        self.engine.close()
+        self.engine = None
+        log.info("语音合成闲置，已释放显存")
 
     def _stream(self, text: str):
         return self.engine.stream(
@@ -101,12 +99,11 @@ class Synthesizer:
         """逐段返回 24 kHz 16 位单声道声音。提前关闭迭代器会立即结束合成。"""
         import numpy as np
 
-        with self.lock:
-            self._load()
-            stream = self._stream(text)
-            try:
-                for audio, _ in stream:
-                    yield (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
-            finally:
-                stream.close()
-                self.used_at = time.monotonic()
+        self._load()
+        stream = self._stream(text)
+        try:
+            for audio, _ in stream:
+                yield (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
+        finally:
+            stream.close()
+            self.used_at = time.monotonic()

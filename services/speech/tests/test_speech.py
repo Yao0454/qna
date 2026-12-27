@@ -1,5 +1,9 @@
 """不加载模型，只检查接口的约定：增量结果、边合成边返回、断开即停、限流。"""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from speech import server
@@ -119,3 +123,52 @@ def test_model_is_loaded_on_demand_and_released_when_idle(monkeypatch, tmp_path)
     assert voice.engine is engine
     voice.release(0)
     assert voice.engine is None and engine.closed
+
+
+def test_sentences_microphones_and_idle_checks_do_not_block_each_other(monkeypatch, tmp_path):
+    """两句同时请求，朗读途中又有人打开麦克风、又到了闲置检查的时间。"""
+    from speech import synthesizer
+
+    for name in (synthesizer.TALKER, synthesizer.CODEC):
+        (tmp_path / name).touch()
+    monkeypatch.setenv("QNA_TTS_PATH", str(tmp_path))
+    monkeypatch.setattr(synthesizer, "load_native", lambda: None)
+    active = []
+
+    class Engine:
+        def stream(self, text, **_):
+            active.append(text)
+            try:
+                for _ in range(10):
+                    assert len(active) == 1, "两句交错了"
+                    time.sleep(0.02)
+                    yield np.zeros(4, dtype=np.float32), 24000
+            finally:
+                active.remove(text)
+
+        def close(self):
+            pass
+
+    class Voice(synthesizer.Synthesizer):
+        def __init__(self):
+            super().__init__()
+            self.engine = Engine()
+
+    monkeypatch.setattr(server, "Recognizer", FakeRecognizer)
+    monkeypatch.setattr(server, "Synthesizer", Voice)
+    with TestClient(server.app) as client, ThreadPoolExecutor(3) as pool:
+        state = server.app.state
+
+        def say(text):
+            return client.post("/api/speech/speak", json={"text": text})
+
+        replies = [pool.submit(say, text) for text in ("第一句", "第二句", "第三句")]
+        time.sleep(0.05)
+        idle = state.voice.submit(state.synthesizer.release, 300)
+        with client.websocket_connect("/api/speech/listen") as socket:
+            socket.send_bytes(FRAME)
+            assert socket.receive_json()["type"] == "partial"
+        for reply in replies:
+            assert len(reply.result(timeout=5).content) == 80
+        idle.result(timeout=5)
+        assert state.waiting == 0
