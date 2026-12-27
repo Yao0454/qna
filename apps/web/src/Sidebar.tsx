@@ -5,7 +5,19 @@ import {
 } from 'lucide-react';
 import type { Session, Theme } from './types';
 import ThemeIcon from './components/ThemeIcon';
+import schoolBanner from './assets/scmu-logo.png';
 import './sidebar.css';
+
+function SchoolBanner() {
+  return <img className="ws-brand-banner" src={schoolBanner} width={1055} height={153} alt="中南民族大学 信息化建设管理处（现代教育技术中心）" />;
+}
+
+function ProductName() {
+  return <div className="ws-brand-product">
+    <span className="ws-brand-symbol" aria-hidden="true"><MessageCircleQuestion size={13} strokeWidth={2.4} /></span>
+    <strong>小塔 · 智能问答助手</strong>
+  </div>;
+}
 
 interface SidebarProps {
   open: boolean;
@@ -173,12 +185,15 @@ export default function Sidebar({ open, sessions, active, onNew, onSelect, onRen
 
   if (mobile) return <aside className="workspace-sidebar is-mobile-drawer" aria-label="会话列表">
     <div className="m-drawer-head">
-      <strong className="m-drawer-title">小塔</strong>
-      <div className="m-drawer-capsule" data-searching={mobileSearch || undefined}>
-        <button type="button" aria-label="搜索对话" aria-pressed={mobileSearch}
-          onClick={() => { setMobileSearch(v => !v); if (mobileSearch) setMobileQuery(''); }}><Search size={19} /></button>
-        <span className="m-capsule-divider" aria-hidden="true" />
-        <button type="button" aria-label="收起会话列表" onClick={onClose}><X size={19} /></button>
+      <SchoolBanner />
+      <div className="ws-brand-row">
+        <ProductName />
+        <div className="m-drawer-capsule" data-searching={mobileSearch || undefined}>
+          <button type="button" aria-label="搜索对话" aria-pressed={mobileSearch}
+            onClick={() => { setMobileSearch(v => !v); if (mobileSearch) setMobileQuery(''); }}><Search size={19} /></button>
+          <span className="m-capsule-divider" aria-hidden="true" />
+          <button type="button" aria-label="收起会话列表" onClick={onClose}><X size={19} /></button>
+        </div>
       </div>
     </div>
     {mobileSearch && <div className="m-drawer-search">
@@ -217,17 +232,10 @@ export default function Sidebar({ open, sessions, active, onNew, onSelect, onRen
 
   return <aside className="workspace-sidebar" aria-label="会话列表">
     <div className="ws-brand">
+      <SchoolBanner />
       <div className="ws-brand-row">
-        <div className="ws-brand-product">
-          <span className="ws-brand-symbol" aria-hidden="true"><MessageCircleQuestion size={21} strokeWidth={2.4} /></span>
-          <strong>小塔</strong>
-        </div>
+        <ProductName />
         <button className="ws-icon ws-collapse" aria-label="收起会话列表" title="收起会话列表" onClick={onClose}><PanelLeftClose size={17} /></button>
-      </div>
-      <div className="ws-brand-org">
-        <span>中南民族大学</span>
-        <span>信息化建设管理处</span>
-        <span>现代教育技术中心</span>
       </div>
     </div>
     <div className="ws-actions">

@@ -181,8 +181,7 @@
   border-right: 0;
   padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
 }
-.m-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 0 8px; }
-.m-drawer-title { font-size: 27px; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
+.m-drawer-head { flex: none; padding: 4px 4px 14px 8px; border-bottom: 1px solid var(--nav-border-bottom); }
 .m-drawer-capsule {
   display: flex;
   align-items: center;
@@ -204,6 +203,14 @@
 }
 .m-drawer-capsule button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 .m-capsule-divider { width: 1px; height: 18px; background: var(--border); }
+/* 320px 一类的窄屏放不下产品名和按钮胶囊，收紧两者 */
+@media (max-width: 360px) {
+  .m-drawer-head { padding-inline: 2px; }
+  .m-drawer-head .ws-brand-product { gap: 6px; }
+  .m-drawer-head .ws-brand-product strong { font-size: 13px; }
+  .m-drawer-capsule { padding: 0 2px; }
+  .m-drawer-capsule button { width: 32px; }
+}
 .m-drawer-search { margin: 12px 2px 0; }
 .m-drawer-search input {
   width: 100%;

@@ -20,17 +20,19 @@
   font-size: 14px;
 }
 .workspace-sidebar button, .workspace-sidebar input { font: inherit; }
-.ws-brand { flex: none; margin-inline: -12px; padding: 18px 16px 14px; background: var(--nav-bg); border-bottom: 1px solid var(--nav-border-bottom); }
-.ws-brand-row { display: flex; align-items: center; justify-content: space-between; }
-.ws-brand-product { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ws-brand strong { font-size: 18px; font-weight: 700; line-height: 1; color: var(--text-main); white-space: nowrap; }
-.ws-brand-org { display: flex; flex-direction: column; margin-top: 12px; border-left: 2px solid var(--btn-primary); padding-left: 10px; }
-.ws-brand-org span:nth-child(1) { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--btn-primary); }
-.ws-brand-org span:nth-child(2) { font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--text-main); }
-.ws-brand-org span:nth-child(3) { font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--text-secondary); }
+.ws-brand { flex: none; margin-inline: -12px; padding: 16px 16px 14px; background: var(--nav-bg); border-bottom: 1px solid var(--nav-border-bottom); }
+.ws-brand-banner { display: block; width: 100%; height: auto; object-fit: contain; }
+/* 横幅是透明底深绿色，深色背景上需要提亮 */
+:root[data-theme=dark] .ws-brand-banner { filter: brightness(1.6); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .ws-brand-banner, :root[data-theme=system] .ws-brand-banner { filter: brightness(1.6); }
+}
+.ws-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.ws-brand-product { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ws-brand-product strong { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text-main); white-space: nowrap; }
 .ws-brand-symbol {
-  width: 30px; height: 30px; display: grid; place-items: center; flex: none;
-  background: var(--btn-primary); color: var(--on-primary); border-radius: var(--r-sm, 8px);
+  width: 20px; height: 20px; display: grid; place-items: center; flex: none;
+  background: var(--btn-primary); color: var(--on-primary); border-radius: var(--r-xs, 6px);
 }
 .ws-collapse { flex-shrink: 0; }
 .ws-icon {
