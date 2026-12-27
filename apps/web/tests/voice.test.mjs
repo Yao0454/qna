@@ -75,6 +75,10 @@ test('echo with a few misheard characters is still recognised as echo', () => {
   assert.equal(v.isEchoOfSpeech('嗯', spoken), true);
 });
 
+test('numbered citations are not read aloud', () => {
+  assert.equal(v.cleanForSpeech('需要20元工本费[1]。周日也开门 [2, 3]。'), '需要20元工本费。周日也开门。');
+});
+
 test('phone numbers, network names and links are written the way they are spoken', () => {
   assert.equal(v.cleanForSpeech('电话 027-67842695，连 SCUEC-WLAN 或 SCUEC_Guest。'), '电话 027，67842695，连 SCUEC WLAN 或 SCUEC Guest。');
   assert.equal(v.cleanForSpeech('时间 8:30-17:00，见 https://a.edu.cn/x?y=1。'), '时间 8:30-17:00，见文字里的网址。');
