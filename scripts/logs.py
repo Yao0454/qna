@@ -34,7 +34,8 @@ SERVICES = [
     ("vllm", "QNA_CHAT_PORT", 8000, "对话模型", 208),
     ("embed", "QNA_EMBED_PORT", 8001, "向量模型", 144),
 ]
-COLORS = {name: color for name, _, _, _, color in SERVICES}
+# *   证书续期没有常驻端口，只显示日志。
+COLORS = {name: color for name, _, _, _, color in SERVICES} | {"tls": 110}
 WIDTH = max(map(len, COLORS)) + 2
 ACCENT = 173
 

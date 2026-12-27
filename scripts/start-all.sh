@@ -7,6 +7,7 @@ set -euo pipefail
 . "$(dirname "$0")/env.sh"
 S=qna
 ALL=(qdrant mineru vllm search ingest backend frontend)
+[ -z "$QNA_TLS_HOST" ] || ALL+=(tls)
 for name in "$@"; do
   [[ " ${ALL[*]} " == *" $name "* ]] || { echo "没有这个服务：$name。可选：${ALL[*]}" >&2; exit 1; }
 done

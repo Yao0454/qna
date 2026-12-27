@@ -60,6 +60,7 @@ pnpm dev
 | `start-ingest.sh` | 资料入库 MCP 服务 | `:8766/mcp` |
 | `start-backend.sh` | 智能体后端 | `:28766` |
 | `start-frontend.sh` | 前端 | `:5173` |
+| `start-tls.sh` | HTTPS 证书申请和续期，设置 `QNA_TLS_HOST` 后才启动 | 验证时用 `:5180` |
 
 端口、模型目录、镜像版本等默认值在 `scripts/env.sh`，在根目录 `.env` 里覆盖。MinerU 默认用 CPU 解析，不占显存。两个 MCP 服务都启动后智能体才能对话。
 
@@ -70,6 +71,17 @@ pnpm dev
 ```bash
 ssh -N -L 5173:127.0.0.1:5173 -p <端口> <用户>@<服务器>
 ```
+
+### HTTPS
+
+浏览器只允许 HTTPS 页面使用麦克风，公网访问时语音对话需要证书。
+
+1. 把 [lego](https://github.com/go-acme/lego/releases) v5 放到 `~/opt/lego/lego`。
+2. 让公网 80 端口通到本机的 5180，签发机构只从 80 端口验证。服务器在 frp 后面时，在 `data/tls/frpc.toml` 里写好这条转发（`remotePort = 80`，`localPort = 5180`），`start-tls.sh` 会一起启动它。
+3. 在 `.env` 里写 `QNA_TLS_HOST=<公网 IP 或域名>`，运行 `./scripts/start-all.sh tls`。
+4. 日志显示证书有效后运行 `./scripts/start-all.sh frontend`，网页从 HTTP 换成 HTTPS。
+
+证书有效期约 6 天，会自动续期，80 端口要一直可用。
 
 ## 配置
 

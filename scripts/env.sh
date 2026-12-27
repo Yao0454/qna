@@ -19,6 +19,12 @@ QNA_QDRANT_URL="${QNA_QDRANT_URL:-http://127.0.0.1:$QNA_QDRANT_PORT}"
 QNA_EMBED_BASE_URL="${QNA_EMBED_BASE_URL:-http://127.0.0.1:$QNA_EMBED_PORT/v1}"
 QNA_MINERU_URL="${QNA_MINERU_URL:-http://127.0.0.1:$QNA_MINERU_PORT}"
 QNA_MCP_URL="${QNA_MCP_URL:-http://127.0.0.1:$QNA_SEARCH_PORT/mcp,http://127.0.0.1:$QNA_INGEST_PORT/mcp}"
+# 填公网 IP 或域名后，start-tls.sh 申请证书，网页改用 HTTPS。留空则用 HTTP。
+QNA_TLS_HOST="${QNA_TLS_HOST:-}"
+QNA_ACME_PORT="${QNA_ACME_PORT:-5180}"
+QNA_LEGO_BIN="${QNA_LEGO_BIN:-$HOME/opt/lego/lego}"
+QNA_TLS_CERT="${QNA_TLS_CERT:-${QNA_TLS_HOST:+$ROOT/data/tls/lego/certificates/$QNA_TLS_HOST.crt}}"
+QNA_TLS_KEY="${QNA_TLS_KEY:-${QNA_TLS_HOST:+$ROOT/data/tls/lego/certificates/$QNA_TLS_HOST.key}}"
 # 待入库的 PDF、Docx 和 HTML 放在这里。
 QNA_DOCS_DIR="${QNA_DOCS_DIR:-$ROOT/data/documents}"
 
