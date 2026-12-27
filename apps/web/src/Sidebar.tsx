@@ -7,14 +7,6 @@ import type { Session, Theme } from './types';
 import ThemeIcon from './components/ThemeIcon';
 import './sidebar.css';
 
-export function BrandName() {
-  return <div className="ws-brand-name">
-    <span>中南民族大学</span>
-    <span>信息化建设管理处</span>
-    <span>（现代教育技术中心）</span>
-  </div>;
-}
-
 interface SidebarProps {
   open: boolean;
   sessions: Session[];
@@ -181,7 +173,7 @@ export default function Sidebar({ open, sessions, active, onNew, onSelect, onRen
 
   if (mobile) return <aside className="workspace-sidebar is-mobile-drawer" aria-label="会话列表">
     <div className="m-drawer-head">
-      <BrandName />
+      <strong className="m-drawer-title">小塔</strong>
       <div className="m-drawer-capsule" data-searching={mobileSearch || undefined}>
         <button type="button" aria-label="搜索对话" aria-pressed={mobileSearch}
           onClick={() => { setMobileSearch(v => !v); if (mobileSearch) setMobileQuery(''); }}><Search size={19} /></button>
@@ -226,7 +218,7 @@ export default function Sidebar({ open, sessions, active, onNew, onSelect, onRen
   return <aside className="workspace-sidebar" aria-label="会话列表">
     <div className="ws-brand">
       <span className="ws-brand-symbol" aria-hidden="true"><MessageCircleQuestion size={19} strokeWidth={2.4} /></span>
-      <BrandName />
+      <strong>小塔</strong>
       <button className="ws-icon ws-collapse" aria-label="收起会话列表" title="收起会话列表" onClick={onClose}><PanelLeftClose size={17} /></button>
     </div>
     <div className="ws-actions">
