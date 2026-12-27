@@ -95,6 +95,7 @@ export function describeVoiceAction(steps: ProgressStep[]): string {
 /**
  * 判断识别到的话是不是小塔自己的声音（外放时麦克风会收到）。
  * 识别回声时常有个别字不同，所以看相邻两字的重合比例，而不要求完全一致。
+ * 比例不能太低：用户追问时常会重复回答里的词。
  */
 export function isEchoOfSpeech(candidate: string, speakingText: string): boolean {
   const norm = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
@@ -103,7 +104,7 @@ export function isEchoOfSpeech(candidate: string, speakingText: string): boolean
   if (c.length < 2) return true;
   let hits = 0;
   for (let i = 0; i < c.length - 1; i++) if (spoken.includes(c.slice(i, i + 2))) hits++;
-  return hits / (c.length - 1) >= 0.6;
+  return hits / (c.length - 1) >= 0.8;
 }
 
 /** 从还在生成的回答里取出已经说完整的句子，done 为真时连最后没有标点的半句也算。 */

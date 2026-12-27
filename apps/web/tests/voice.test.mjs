@@ -70,6 +70,8 @@ test('echo with a few misheard characters is still recognised as echo', () => {
   const spoken = '补卡要交 20 元工本费，可以去卡务部服务点办理。';
   assert.equal(v.isEchoOfSpeech('可以去卡务部服务店', spoken), true);
   assert.equal(v.isEchoOfSpeech('周末开门吗', spoken), false);
+  // 追问里重复了回答的词，仍然要能打断
+  assert.equal(v.isEchoOfSpeech('那在哪里办理呢', spoken + '需要我帮你查具体在哪里办吗？'), false);
   assert.equal(v.isEchoOfSpeech('嗯', spoken), true);
 });
 
