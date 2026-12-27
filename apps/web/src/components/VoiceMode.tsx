@@ -205,7 +205,7 @@ const VoiceMode = forwardRef<VoiceModeHandle, VoiceModeProps>(function VoiceMode
     activeTurnRef.current = null;
     resumeListening();
     // 前半句末尾的句号是识别时自动加的，接上后半句要换成逗号
-    utterRef.current.finalText = (previous?.question ?? '').replace(/[。.？?]$/, '，');
+    utterRef.current.finalText = previous ? previous.question.replace(/[。.？?，]?$/, '，') : '';
   }
 
   /** 回答每多出一个完整句子就马上朗读，不等全文生成完。 */
