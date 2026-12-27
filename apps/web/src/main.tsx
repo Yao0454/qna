@@ -521,7 +521,7 @@ function App() {
         ? <nav className="m-starter-chips" aria-label="示例问题">{starters.map(([Icon, label, question]) => <button type="button" key={label} onClick={() => void send(question)}><Icon size={13} /><span>{label}</span></button>)}</nav>
         : <nav className="starters" aria-label="示例问题">{starters.map(([Icon, label, question]) => <button key={label} onClick={() => void send(question)}><span className="starter-tag"><Icon size={14} />{label}</span><span className="starter-question">{question}</span></button>)}</nav>)}
       {storageError && <p className="storage-warning" role="alert">无法在本机保存会话，关闭窗口后本次内容将丢失。</p>}
-      <p className="model-note">中南民族大学 信息化建设管理处（现代教育技术中心） · 内容由本地模型生成，请结合原文核对</p>
+      <p className="model-note">内容由本地模型生成，请结合原文核对。</p>
       </div></div></div>
     </main>
     <SlidingPanel>{selectedTurn && selection ? <><button className="scrim evidence-scrim" aria-label="返回对话" onClick={dismissEvidence}/><EvidencePanel turn={selectedTurn} selected={selection.ref} onClose={dismissEvidence} /></> : null}</SlidingPanel>

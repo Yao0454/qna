@@ -404,7 +404,7 @@
   }
   .composer-area { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
   .has-session .composer-area { padding-bottom: max(8px, calc(6px + env(safe-area-inset-bottom))); }
-  .model-note { font-size: 11px; margin: 6px 0 2px; }
+  .model-note { font-size: 10.5px; margin: 6px 0 2px; opacity: .82; }
 
   .m-starter-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .m-starter-chips button {

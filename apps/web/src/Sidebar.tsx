@@ -217,9 +217,18 @@ export default function Sidebar({ open, sessions, active, onNew, onSelect, onRen
 
   return <aside className="workspace-sidebar" aria-label="会话列表">
     <div className="ws-brand">
-      <span className="ws-brand-symbol" aria-hidden="true"><MessageCircleQuestion size={19} strokeWidth={2.4} /></span>
-      <strong>小塔</strong>
-      <button className="ws-icon ws-collapse" aria-label="收起会话列表" title="收起会话列表" onClick={onClose}><PanelLeftClose size={17} /></button>
+      <div className="ws-brand-row">
+        <div className="ws-brand-product">
+          <span className="ws-brand-symbol" aria-hidden="true"><MessageCircleQuestion size={21} strokeWidth={2.4} /></span>
+          <strong>小塔</strong>
+        </div>
+        <button className="ws-icon ws-collapse" aria-label="收起会话列表" title="收起会话列表" onClick={onClose}><PanelLeftClose size={17} /></button>
+      </div>
+      <div className="ws-brand-org">
+        <span>中南民族大学</span>
+        <span>信息化建设管理处</span>
+        <span>现代教育技术中心</span>
+      </div>
     </div>
     <div className="ws-actions">
       <button className="ws-link ws-new" onClick={onNew}><CirclePlus size={18} aria-hidden="true" />新建对话</button>

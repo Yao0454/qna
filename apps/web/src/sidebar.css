@@ -8,25 +8,31 @@
   --ws-line: var(--panel-border);
   --ws-surface: var(--panel-bg);
   box-sizing: border-box;
-  width: var(--sidebar-width, 252px);
+  width: var(--sidebar-width, 288px);
   flex: 0 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 15px 12px 10px;
+  padding: 0 12px 10px;
   background: var(--ws-panel);
   border-right: 1px solid var(--ws-line);
   color: var(--ws-ink);
   font-size: 14px;
 }
 .workspace-sidebar button, .workspace-sidebar input { font: inherit; }
-.ws-brand { min-height: 42px; display: flex; align-items: center; gap: 9px; padding-inline: 9px 0; }
-.ws-brand strong { font-size: 16px; font-weight: 600; line-height: 1; color: var(--text-main); white-space: nowrap; }
+.ws-brand { flex: none; margin-inline: -12px; padding: 18px 16px 14px; background: var(--nav-bg); border-bottom: 1px solid var(--nav-border-bottom); }
+.ws-brand-row { display: flex; align-items: center; justify-content: space-between; }
+.ws-brand-product { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ws-brand strong { font-size: 18px; font-weight: 700; line-height: 1; color: var(--text-main); white-space: nowrap; }
+.ws-brand-org { display: flex; flex-direction: column; margin-top: 12px; border-left: 2px solid var(--btn-primary); padding-left: 10px; }
+.ws-brand-org span:nth-child(1) { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--btn-primary); }
+.ws-brand-org span:nth-child(2) { font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--text-main); }
+.ws-brand-org span:nth-child(3) { font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--text-secondary); }
 .ws-brand-symbol {
-  width: 26px; height: 26px; display: grid; place-items: center; flex: none;
+  width: 30px; height: 30px; display: grid; place-items: center; flex: none;
   background: var(--btn-primary); color: var(--on-primary); border-radius: var(--r-sm, 8px);
 }
-.ws-collapse { margin-inline-start: auto; flex-shrink: 0; }
+.ws-collapse { flex-shrink: 0; }
 .ws-icon {
   flex: none; width: 32px; height: 32px; display: inline-grid; place-items: center;
   color: var(--ws-muted); border: none; border-radius: var(--r-sm, 8px); background: transparent;

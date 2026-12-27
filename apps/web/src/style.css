@@ -52,7 +52,7 @@
   --r-sm: 8px;
   --r-md: 12px;
   --r-lg: 16px;
-  --sidebar-width: 250px;
+  --sidebar-width: 288px;
   --ease-panel: cubic-bezier(.2,.9,.28,1);
   --panel-open-dur: 600ms;
   --panel-close-dur: 480ms;
@@ -83,10 +83,6 @@ button:disabled { cursor: default; }
 .topbar, .topbar > div, .header-action, .icon-button, .welcome, .composer-tools, .starters button, .assistant-head, .status-line, .response-actions, .artifact-card { display: flex; align-items: center; }
 .topbar { flex: none; height: 60px; padding: 8px clamp(14px,2.3vw,34px); justify-content: space-between; gap: 12px; font-size: 13px; color: var(--nav-text); background: var(--nav-bg); box-shadow: -1px 0 0 var(--nav-bg), inset 0 -1px 0 var(--nav-border-bottom); }
 @media (min-width: 901px) {
-  .workspace-sidebar {
-    background-color: var(--ws-panel);
-    background-image: linear-gradient(to bottom, var(--nav-bg) 0, var(--nav-bg) 59px, var(--nav-border-bottom) 59px, var(--nav-border-bottom) 60px, var(--ws-panel) 60px, var(--ws-panel) 100%);
-  }
   .ws-brand-symbol { background: var(--btn-primary); color: var(--on-primary); }
   .ws-brand .ws-collapse { color: var(--nav-text); }
   .ws-brand .ws-collapse:hover { background: var(--nav-border-bottom); color: var(--nav-text); }
@@ -202,7 +198,7 @@ button:disabled { cursor: default; }
 .cite-card[data-below=true]::after {bottom:auto;top:-8px;}
 .cite-card[data-shift=start] {left:0;transform:none;}
 .cite-card[data-shift=end] {left:auto;right:0;transform:none;}
-.model-note {text-align:center;margin:6px 0 0;font-size:11px;color:var(--text-secondary);}
+.model-note {text-align:center;margin:6px 0 0;font-size:11px;color:var(--muted);}
 .response-actions button[aria-pressed=true] {color:var(--accent);background:var(--accent-soft);}
 @media(min-width:1151px) {.evidence-pane {position:relative;flex:0 0 var(--pane-w,clamp(320px,29vw,435px));width:var(--pane-w,clamp(320px,29vw,435px));}}
 .pane-resize {position:absolute;z-index:3;top:0;bottom:0;left:-3px;width:7px;cursor:col-resize;touch-action:none;}
@@ -267,7 +263,7 @@ button:disabled { cursor: default; }
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 8;
-    width: min(85vw, 282px);
+    width: min(85vw, var(--sidebar-width));
     transform: translateX(-100%);
   }
   .history-layer[data-open=true] > .history-drawer { transform: translateX(0); }
