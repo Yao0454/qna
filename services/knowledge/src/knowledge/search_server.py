@@ -18,6 +18,8 @@ from .store import KnowledgeStore
 
 log = logging.getLogger(__name__)
 DATASOURCE = "知识库"
+# *   片段大多很短，费用、地点常在另一条里，排在第十名左右。模型爱填 5，取少了会漏。
+MIN_PASSAGES = 12
 READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 
 
@@ -32,7 +34,9 @@ def create_server(store: KnowledgeStore, embedder: Embedder) -> FastMCP:
                 min_length=1, max_length=1000, description="要查找的问题或主题，写成完整的一句话"
             ),
         ],
-        top_k: Annotated[int, Field(ge=1, le=20, description="返回的片段数")] = 6,
+        top_k: Annotated[
+            int, Field(ge=1, le=20, description=f"返回的片段数，不足 {MIN_PASSAGES} 时按它返回")
+        ] = MIN_PASSAGES,
         file_name: Annotated[
             str | None, Field(description="只在这份文档里查找，须是 list_documents 返回的文件名")
         ] = None,
@@ -47,7 +51,9 @@ def create_server(store: KnowledgeStore, embedder: Embedder) -> FastMCP:
                 file_name = match_name(file_name, names)
                 if file_name is None:
                     return failure("DOCUMENT_NOT_FOUND", "知识库里没有这份文档，请核对文件名")
-            hits = await store.search(await embedder.query(query), limit=top_k, file_name=file_name)
+            hits = await store.search(
+                await embedder.query(query), limit=max(top_k, MIN_PASSAGES), file_name=file_name
+            )
         except Exception:
             log.exception("检索失败")
             return failure("SEARCH_UNAVAILABLE", "知识库检索暂时不可用", retryable=True)

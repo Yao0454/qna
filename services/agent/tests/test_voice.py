@@ -2,10 +2,17 @@
 
 from agent import main as agent_main
 from agent import server
-from agent.voice import VOICE_INSTRUCTION, VOICE_MARK, spoken_question
+from agent.voice import (
+    TEXT_NOTE,
+    VOICE_INSTRUCTION,
+    VOICE_MARK,
+    CompleteAnswerMiddleware,
+    spoken_question,
+)
 from fastapi.testclient import TestClient
+from langchain.agents.middleware import ModelRequest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from test_persistence import idle_mcp_session, no_mcp_tools
 from test_safety import THREAD, ask
 
@@ -43,3 +50,22 @@ def test_voice_instruction_never_reaches_later_turns(monkeypatch, tmp_path):
     ask(client, "谢谢", thread_id=THREAD, checkpoint_id=first[-1][1]["checkpoint_id"])
     assert seen[1] == ["补卡多少钱", "谢谢"]
     assert classified == ["补卡多少钱", "谢谢"]
+
+
+def test_complete_answer_note_follows_search_results_only():
+    note = CompleteAnswerMiddleware().with_note
+    asked = HumanMessage("卡丢了怎么办")
+
+    def request(*messages):
+        return ModelRequest(model=None, messages=list(messages))
+
+    found = ToolMessage("原文", tool_call_id="1", name="search_knowledge")
+    sent = note(request(asked, found))
+    assert [m.text for m in sent.messages] == ["卡丢了怎么办", f"原文\n\n{TEXT_NOTE}"]
+    assert found.content == "原文"
+    blocks = found.model_copy(update={"content": [{"type": "text", "text": "原文"}]})
+    assert note(request(asked, blocks)).messages[-1].content[-1]["text"] == TEXT_NOTE
+
+    chat = ToolMessage("提示", tool_call_id="1", name="reply_without_lookup")
+    for untouched in (request(asked), request(asked, chat)):
+        assert note(untouched) is untouched

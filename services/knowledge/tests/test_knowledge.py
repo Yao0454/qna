@@ -83,7 +83,8 @@ def test_ingest_then_search_through_both_servers(tmp_path):
         assert (await call(ingest, "list_source_files"))["data"]["files"][0]["indexed"] is True
 
         found = await call(search, "search_knowledge", query="怎么报销", top_k=1)
-        [passage] = found["data"]["passages"]
+        # *   要得再少也会多给几段，费用、地点这类信息才不会漏。
+        passage, _ = found["data"]["passages"]
         assert passage["text"] == "报销须在三十天内提交。"
         assert (passage["file_name"], passage["page"], passage["section"]) == (
             "手册.pdf",

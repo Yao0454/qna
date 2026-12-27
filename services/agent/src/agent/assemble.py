@@ -26,7 +26,7 @@ from .memory import memory, remember_preference
 from .middleware import LookupFirstMiddleware, middleware
 from .scope import create_reply_tool
 from .subagents import SKILL_ROOT, build_subagents
-from .voice import VoiceMiddleware
+from .voice import CompleteAnswerMiddleware, VoiceMiddleware
 
 # *   提示词里的学校名称，没有配置时用“学校”代替。
 SCHOOL = os.environ.get("QNA_SCHOOL_NAME", "").strip() or "学校"
@@ -102,8 +102,7 @@ def create_workbench_agent(
     if tools:
         tools.append(create_reply_tool(data_tools))
         guards.append(LookupFirstMiddleware())
-    if voice:
-        guards.append(VoiceMiddleware())
+    guards.append(VoiceMiddleware() if voice else CompleteAnswerMiddleware())
     #!   没有偏好库时不提供“记住偏好”，避免模型写出无法保存的调用。
     if store is not None:
         tools.append(remember_preference)
