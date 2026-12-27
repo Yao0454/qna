@@ -22,9 +22,9 @@ test('only known bare references become citation buttons in ordinary report text
       citations: [{ ref: 'a47383f5', title: '文档记录', tool: 'get_document', detail: 'test' }] },
     running: false, onInspect() {},
   }));
-  assert.equal((html.match(/aria-label="查看证据：文档记录"/g) ?? []).length, 2);
-  assert.match(html, /查看证据：文档记录">\[1\]<\/button>/);
-  assert.match(html, /查看证据：文档记录">原标记<\/button>/);
+  assert.equal((html.match(/aria-label="查看溯源：文档记录"/g) ?? []).length, 2);
+  assert.match(html, /查看溯源：文档记录">\[1\]<\/button>/);
+  assert.match(html, /查看溯源：文档记录">原标记<\/button>/);
   assert.match(html, /其他编号 deadbeef/);
   assert.match(html, /<code>a47383f5<\/code>/);
 });

@@ -112,7 +112,7 @@ export function EvidencePanel({ turn, selected, onClose }: {
     target?.scrollIntoView({ block: 'nearest' });
   }, [selected, turn.id]);
 
-  return <aside ref={panel} className="evidence-pane" data-full={full} aria-label="证据工作区">
+  return <aside ref={panel} className="evidence-pane" data-full={full} aria-label="数据溯源">
     <div className="pane-resize" role="separator" aria-orientation="vertical" aria-label="调整面板宽度" onPointerDown={startResize} />
     <header className="ev-topbar">
       <h2>参考来源 ({model.cards.length})</h2>
@@ -120,7 +120,7 @@ export function EvidencePanel({ turn, selected, onClose }: {
         <button type="button" className="ev-icon-btn" aria-pressed={full} aria-label={full ? '退出全屏' : '全屏查看'} title={full ? '退出全屏' : '全屏查看'} onClick={() => setFull(v => !v)}>
           {full ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
         </button>
-        <button ref={closeRef} type="button" className="ev-icon-btn" onClick={onClose} aria-label="关闭证据面板" title="关闭"><X size={17} /></button>
+        <button ref={closeRef} type="button" className="ev-icon-btn" onClick={onClose} aria-label="关闭溯源面板" title="关闭"><X size={17} /></button>
       </div>
     </header>
     {!!model.queries.length && <div className="ev-query-bar" aria-label="检索词">

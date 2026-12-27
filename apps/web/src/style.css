@@ -87,7 +87,6 @@ button:disabled { cursor: default; }
     background-color: var(--ws-panel);
     background-image: linear-gradient(to bottom, var(--nav-bg) 0, var(--nav-bg) 59px, var(--nav-border-bottom) 59px, var(--nav-border-bottom) 60px, var(--ws-panel) 60px, var(--ws-panel) 100%);
   }
-  .ws-brand strong { color: var(--nav-text); }
   .ws-brand-symbol { background: var(--btn-primary); color: var(--on-primary); }
   .ws-brand .ws-collapse { color: var(--nav-text); }
   .ws-brand .ws-collapse:hover { background: var(--nav-border-bottom); color: var(--nav-text); }

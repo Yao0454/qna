@@ -31,7 +31,7 @@ function CiteRef({ cite, label, onOpen }: { cite: Citation; label: React.ReactNo
     if (rect.top < h + 14) card.dataset.below = 'true';
   }
   return <span className="cite-wrap">
-    <button ref={triggerRef} className="citation" aria-label={'查看证据：' + cite.title} onClick={onOpen} onMouseEnter={place} onFocus={place}>{label}</button>
+    <button ref={triggerRef} className="citation" aria-label={'查看溯源：' + cite.title} onClick={onOpen} onMouseEnter={place} onFocus={place}>{label}</button>
     <span ref={cardRef} className="cite-card" role="tooltip">
       <strong>{cite.title}</strong>
       {(cite.fields ?? []).slice(0, 3).map(f => <span key={f.path}>{f.label}：{f.value} {f.unit}</span>)}
@@ -178,7 +178,7 @@ export function ConversationTurn({ turn, running, onInspect, onRetry, onEdit, on
     {turn.error && <p className="status-line failure" role="alert"><CircleAlert size={15} />{turn.error}</p>}
     {turn.stopped && <p className="status-line">已停止生成</p>}
     {!turn.pending && !running && !!citations.length && <button className="artifact-card" onClick={() => onInspect(turn)}>
-      <span className="artifact-icon"><Layers size={20} /></span><span><strong>查询证据</strong><small>{citations.length} 条来源</small></span><ChevronRight size={17} />
+      <span className="artifact-icon"><Layers size={20} /></span><span><strong>数据溯源</strong><small>{citations.length} 条来源</small></span><ChevronRight size={17} />
     </button>}
     {!running && <div className="response-actions">
       {turn.text && <button aria-label="复制回复" title="复制回复" onClick={copy}>{copyStatus === '已复制' ? <Check size={15} /> : <Copy size={15} />}</button>}

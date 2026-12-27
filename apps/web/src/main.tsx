@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, AudioLines, BookOpen, CircleHelp, Layers, Menu, Mic
 import ThemeIcon from './components/ThemeIcon';
 import VoiceMode, { type VoiceModeHandle } from './components/VoiceMode';
 import { SlidingPanel } from './components/SlidingPanel';
-import Sidebar from './Sidebar';
+import Sidebar, { BrandName } from './Sidebar';
 import SettingsDialog from './Settings';
 import type { SettingsTab } from './Settings';
 import { useIsMobile } from './mobile/useIsMobile';
@@ -439,7 +439,7 @@ function App() {
     <main className="conversation">
       {isMobile ? <header className="m-topbar">
         <button type="button" className="m-circle-btn" aria-label="打开会话列表" onClick={() => { setSearchOnOpen(false); setHistoryOpen(true); }}><Menu size={21} /></button>
-        <strong className="m-title">小塔</strong>
+        <BrandName />
         <div className="m-topbar-actions">
           <button type="button" className="m-circle-btn" aria-label="新建对话" onClick={newChat}><SquarePen size={19} /></button>
           <button type="button" className="m-avatar-btn" aria-label="打开个人与设置" onClick={() => { setHistoryOpen(false); setAccountOpen(true); }}>
@@ -447,7 +447,7 @@ function App() {
           </button>
         </div>
       </header> : <header className="topbar"><div><span className="history-trigger" data-hidden={historyOpen} inert={historyOpen}><button className="icon-button" aria-label="打开会话列表" onClick={() => { setSearchOnOpen(false); setHistoryOpen(true); }}><PanelLeftOpen size={18} /></button></span>{session ? <strong>{session.title}</strong> : <span>新对话</span>}</div>
-        <div>{lastEvidence && <button className="header-action" aria-expanded={!!selection} onClick={() => selection ? dismissEvidence() : inspect(lastEvidence)}><Layers size={16} /><span>证据</span></button>}
+        <div>{lastEvidence && <button className="header-action" aria-expanded={!!selection} onClick={() => selection ? dismissEvidence() : inspect(lastEvidence)}><Layers size={16} /><span>溯源</span></button>}
         <button className="icon-button" aria-label="打开设置" title="设置" onClick={() => setSettingsOpen(true)}><Settings size={17}/></button>
         <button className="icon-button theme-toggle" aria-label="切换明暗主题" title="切换明暗主题" onClick={() => setTheme(theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark')}><ThemeIcon sun={theme === 'dark'} /></button></div>
       </header>}

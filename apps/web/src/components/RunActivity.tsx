@@ -58,7 +58,7 @@ function ActivityRow({ step, running, stopped, citation, onEvidence }: {
         <dl className="run-values">{citation!.fields!.slice(0, 5).map(field =>
           <div key={field.path}><dt>{field.label}</dt><dd>{field.value} {field.unit}</dd></div>)}</dl>
         {citation && <button type="button" className="run-evidence" onClick={() => onEvidence(citation.ref)}>
-          查看证据<ChevronRight size={12} />
+          查看溯源<ChevronRight size={12} />
         </button>}
       </div>
     </details> : failed ? <details className="run-row-detail">
