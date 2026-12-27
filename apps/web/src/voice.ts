@@ -27,6 +27,10 @@ export function cleanForSpeech(input: string): string {
     .replace(/\(\s*[0-9a-f]{8}\s*\)/gi, '')
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')
     .replace(/^\s*(?:[-*•]|\d+[.、)])\s+/gm, '')
+    // 网址逐字念没有意义；电话和网络名里的横线会被念成“到”
+    .replace(/https?:\/\/[^\s，。；、）)]+/g, '文字里的网址')
+    .replace(/(\d{3,4})-(\d{7,8})(?!\d)/g, '$1，$2')
+    .replace(/([A-Za-z0-9])[-_](?=[A-Za-z])/g, '$1 ')
     .replace(/(\*\*|__)([\s\S]*?)\1/g, '$2')
     .replace(/(\*|_)([^*\n]+)\1/g, '$2')
     .replace(/`([^`]+)`/g, '$1')
@@ -100,56 +104,23 @@ export function describeVoiceAction(steps: ProgressStep[]): string {
   return '';
 }
 
-/** 判断打断候选是否为 TTS 自身回声（避免扬声器外放误触发 barge-in）。 */
+/**
+ * 判断识别到的话是不是小塔自己的声音（外放时麦克风会收到）。
+ * 识别回声时常有个别字不同，所以看相邻两字的重合比例，而不要求完全一致。
+ */
 export function isEchoOfSpeech(candidate: string, speakingText: string): boolean {
-  const norm = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, '');
+  const norm = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
   const c = norm(candidate);
-  const sp = norm(speakingText);
-  if (!c || c.length < 2) return true;
-  return Boolean(sp && sp.includes(c));
+  const spoken = norm(speakingText);
+  if (c.length < 2) return true;
+  let hits = 0;
+  for (let i = 0; i < c.length - 1; i++) if (spoken.includes(c.slice(i, i + 2))) hits++;
+  return hits / (c.length - 1) >= 0.6;
 }
 
-// ---- Web Speech API 最小类型声明（避免依赖 lib.dom 是否内置 SpeechRecognition） ----
-
-export interface SpeechAlternativeLike { transcript: string; confidence?: number }
-export interface SpeechResultLike { isFinal: boolean; length: number; 0: SpeechAlternativeLike }
-export interface SpeechEventLike { resultIndex: number; results: { length: number; [i: number]: SpeechResultLike } }
-
-export interface SpeechRecognitionLike {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start(): void;
-  stop(): void;
-  abort(): void;
-  onstart: (() => void) | null;
-  onend: (() => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-  onresult: ((event: SpeechEventLike) => void) | null;
-  onaudiostart?: (() => void) | null;
-  onspeechstart?: (() => void) | null;
-  onspeechend?: (() => void) | null;
-}
-
-export function createSpeechRecognition(): SpeechRecognitionLike | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as {
-    SpeechRecognition?: new () => SpeechRecognitionLike;
-    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-  };
-  const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-  return Ctor ? new Ctor() : null;
-}
-
-export function supportsSpeechSynthesis(): boolean {
-  return typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
-}
-
-export function pickChineseVoice(): SpeechSynthesisVoice | null {
-  if (!supportsSpeechSynthesis()) return null;
-  const voices = window.speechSynthesis.getVoices();
-  return voices.find(v => /zh[-_]CN/i.test(v.lang) && /Xiaoxiao|Yunxi|Tingting|Mei|Google/i.test(v.name))
-    ?? voices.find(v => /^zh/i.test(v.lang))
-    ?? null;
+/** 从还在生成的回答里取出已经说完整的句子，done 为真时连最后没有标点的半句也算。 */
+export function readySentences(streamText: string, done: boolean): string[] {
+  const end = done ? streamText.length : Math.max(...['。', '！', '？', '!', '?'].map(p => streamText.lastIndexOf(p))) + 1;
+  // 去掉引用后可能只剩标点，不能拿去朗读
+  return splitSentences(cleanForSpeech(streamText.slice(0, end))).filter(s => /[\p{L}\p{N}]/u.test(s));
 }

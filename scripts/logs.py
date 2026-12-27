@@ -29,6 +29,7 @@ SERVICES = [
     ("backend", "QNA_AGENT_PORT", 28766, "智能体后端", 111),
     ("search", "QNA_SEARCH_PORT", 8765, "知识库检索", 114),
     ("ingest", "QNA_INGEST_PORT", 8766, "上传、同步和入库", 179),
+    ("speech", "QNA_SPEECH_PORT", 8767, "语音识别和朗读", 182),
     ("mineru", "QNA_MINERU_PORT", 8002, "文档解析", 176),
     ("qdrant", "QNA_QDRANT_PORT", 6333, "向量库", 168),
     ("vllm", "QNA_CHAT_PORT", 8000, "对话模型", 208),

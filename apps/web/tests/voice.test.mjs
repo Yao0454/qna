@@ -89,3 +89,22 @@ test('streamAssistant retries without mode when strict backend rejects extra fie
   assert.equal(bodies.length, 3);
   assert.equal(bodies[2].mode, undefined);
 });
+
+test('spoken sentences are taken as soon as they are complete', () => {
+  assert.deepEqual(v.readySentences('补卡要 20 元 [f7d4', false), []);
+  assert.deepEqual(v.readySentences('补卡要 20 元 [f7d40a48]。可以去', false), ['补卡要 20 元。']);
+  assert.deepEqual(v.readySentences('补卡要 20 元。[f7d40a48]可以去服务点', true), ['补卡要 20 元。', '可以去服务点']);
+  assert.deepEqual(v.readySentences('好的。[f7d40a48]。', true), ['好的。']);
+});
+
+test('echo with a few misheard characters is still recognised as echo', () => {
+  const spoken = '补卡要交 20 元工本费，可以去卡务部服务点办理。';
+  assert.equal(v.isEchoOfSpeech('可以去卡务部服务店', spoken), true);
+  assert.equal(v.isEchoOfSpeech('周末开门吗', spoken), false);
+  assert.equal(v.isEchoOfSpeech('嗯', spoken), true);
+});
+
+test('phone numbers, network names and links are written the way they are spoken', () => {
+  assert.equal(v.cleanForSpeech('电话 027-67842695，连 SCUEC-WLAN 或 SCUEC_Guest。'), '电话 027，67842695，连 SCUEC WLAN 或 SCUEC Guest。');
+  assert.equal(v.cleanForSpeech('时间 8:30-17:00，见 https://a.edu.cn/x?y=1。'), '时间 8:30-17:00，见文字里的网址。');
+});

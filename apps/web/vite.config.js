@@ -5,7 +5,12 @@ import tailwindcss from "@tailwindcss/vite";
 
 const backend = "http://127.0.0.1:" + (process.env.QNA_AGENT_PORT || "28766");
 const ingest = "http://127.0.0.1:" + (process.env.QNA_INGEST_PORT || "8766");
-const proxy = { "/api/assistant": backend, "/api/knowledge": ingest };
+const speech = "http://127.0.0.1:" + (process.env.QNA_SPEECH_PORT || "8767");
+const proxy = {
+  "/api/assistant": backend,
+  "/api/knowledge": ingest,
+  "/api/speech": { target: speech, ws: true },
+};
 
 // 证书由 scripts/start-tls.sh 申请和续期。没有证书时用 HTTP。
 const { QNA_TLS_CERT: cert, QNA_TLS_KEY: key } = process.env;

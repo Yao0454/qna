@@ -1,0 +1,121 @@
+"""不加载模型，只检查接口的约定：增量结果、边合成边返回、断开即停、限流。"""
+
+import pytest
+from fastapi.testclient import TestClient
+from speech import server
+from starlette.websockets import WebSocketDisconnect
+
+FRAME = b"\0\0" * 1600
+
+
+class FakeSession:
+    def __init__(self):
+        self.count = 0
+
+    def feed(self, pcm):
+        self.count += 1
+        return (
+            [("final", "补卡多少钱？")] if self.count == 3 else [("partial", f"第{self.count}段")]
+        )
+
+    def reset(self):
+        self.count = 0
+
+
+class FakeRecognizer:
+    session = staticmethod(FakeSession)
+
+
+class FakeSynthesizer:
+    sample_rate = 24000
+    closed = 0
+
+    def prepare(self):
+        pass
+
+    def release(self, idle_seconds):
+        pass
+
+    def speak(self, text):
+        if text == "显存不够":
+            raise RuntimeError("out of memory")
+        try:
+            for char in text:
+                yield char.encode("utf-16-le")
+        finally:
+            FakeSynthesizer.closed += 1
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setattr(server, "Recognizer", FakeRecognizer)
+    monkeypatch.setattr(server, "Synthesizer", FakeSynthesizer)
+    with TestClient(server.app) as client:
+        yield client
+
+
+def test_listen_streams_partial_then_final(client):
+    with client.websocket_connect("/api/speech/listen") as socket:
+        socket.send_bytes(FRAME)
+        assert socket.receive_json() == {"type": "partial", "text": "第1段"}
+        socket.send_text("reset")
+        for expected in ("第1段", "第2段", "补卡多少钱？"):
+            socket.send_bytes(FRAME)
+            assert socket.receive_json()["text"] == expected
+    assert server.app.state.listeners == 0
+
+
+def test_listen_rejects_bad_audio_and_crowds(client):
+    with client.websocket_connect("/api/speech/listen") as socket:
+        socket.send_bytes(b"\0")
+        with pytest.raises(WebSocketDisconnect):
+            socket.receive_json()
+    server.app.state.listeners = server.MAX_LISTENERS
+    with client.websocket_connect("/api/speech/listen") as socket:
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+    assert closed.value.code == 1013
+
+
+def test_speak_returns_audio_and_releases_the_slot(client):
+    before = FakeSynthesizer.closed
+    response = client.post("/api/speech/speak", json={"text": "二十元"})
+    assert response.content.decode("utf-16-le") == "二十元"
+    assert response.headers["x-sample-rate"] == "24000"
+    assert (server.app.state.waiting, FakeSynthesizer.closed) == (0, before + 1)
+
+
+def test_speak_limits_length_and_queue(client):
+    assert client.post("/api/speech/speak", json={"text": "长" * 201}).status_code == 422
+    assert client.post("/api/speech/speak", json={"text": "  "}).status_code == 422
+    server.app.state.waiting = server.MAX_WAITING
+    assert client.post("/api/speech/speak", json={"text": "你好"}).status_code == 503
+
+
+def test_failed_synthesis_is_reported_and_releases_the_slot(client):
+    assert client.post("/api/speech/speak", json={"text": "显存不够"}).status_code == 503
+    assert server.app.state.waiting == 0
+
+
+def test_model_is_loaded_on_demand_and_released_when_idle(monkeypatch, tmp_path):
+    from speech import synthesizer
+
+    for name in (synthesizer.TALKER, synthesizer.CODEC):
+        (tmp_path / name).touch()
+    monkeypatch.setenv("QNA_TTS_PATH", str(tmp_path))
+    monkeypatch.setattr(synthesizer, "load_native", lambda: None)
+    voice = synthesizer.Synthesizer()
+    assert voice.engine is None
+
+    class Engine:
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    voice.engine = engine = Engine()
+    voice.used_at = synthesizer.time.monotonic()
+    voice.release(300)
+    assert voice.engine is engine
+    voice.release(0)
+    assert voice.engine is None and engine.closed

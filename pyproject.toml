@@ -8,6 +8,8 @@ package = false
 
 [tool.uv.workspace]
 members = ["services/agent", "services/knowledge"]
+# 语音服务依赖 CUDA 运行库，体积大，单独建环境，不影响其他服务
+exclude = ["services/speech"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]

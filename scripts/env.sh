@@ -13,6 +13,7 @@ QNA_MINERU_PORT="${QNA_MINERU_PORT:-8002}"
 QNA_QDRANT_PORT="${QNA_QDRANT_PORT:-6333}"
 QNA_SEARCH_PORT="${QNA_SEARCH_PORT:-8765}"
 QNA_INGEST_PORT="${QNA_INGEST_PORT:-8766}"
+QNA_SPEECH_PORT="${QNA_SPEECH_PORT:-8767}"
 
 # 各服务互相访问的地址，由上面的端口推出。
 QNA_QDRANT_URL="${QNA_QDRANT_URL:-http://127.0.0.1:$QNA_QDRANT_PORT}"
@@ -34,6 +35,11 @@ QNA_LLM_PATH="${QNA_LLM_PATH:-$HOME/models/Qwen3.5-9B-FP8-dynamic}"
 QNA_LLM_BASE_URL="${QNA_LLM_BASE_URL:-http://127.0.0.1:$QNA_CHAT_PORT/v1}"
 QNA_EMBED_MODEL="${QNA_EMBED_MODEL:-Qwen3-Embedding-0.6B}"
 QNA_EMBED_PATH="${QNA_EMBED_PATH:-$HOME/models/Qwen3-Embedding-0.6B}"
+
+# 语音模型。朗读的声音可选 serena（温柔女声）、vivian（明亮女声）等。
+QNA_ASR_PATH="${QNA_ASR_PATH:-$HOME/models/x-asr-480ms-streaming-zh-en-punct-int8}"
+QNA_TTS_PATH="${QNA_TTS_PATH:-$HOME/models/Qwen3-TTS-GGUF}"
+QNA_TTS_SPEAKER="${QNA_TTS_SPEAKER:-serena}"
 
 # 程序位置。
 QNA_VLLM_IMAGE="${QNA_VLLM_IMAGE:-vllm/vllm-openai:v0.34.0-x86_64-zstd}"

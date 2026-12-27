@@ -58,6 +58,7 @@ pnpm dev
 | `start-qdrant.sh` | Qdrant 向量库 | `:6333/dashboard` |
 | `start-search.sh` | 知识库检索 MCP 服务 | `:8765/mcp` |
 | `start-ingest.sh` | 资料入库 MCP 服务 | `:8766/mcp` |
+| `start-speech.sh` | 本地语音识别和朗读，说明见 [services/speech](services/speech/README.md) | `:8767` |
 | `start-backend.sh` | 智能体后端 | `:28766` |
 | `start-frontend.sh` | 前端 | `:5173` |
 | `start-tls.sh` | HTTPS 证书申请和续期，设置 `QNA_TLS_HOST` 后才启动 | 验证时用 `:5180` |
@@ -103,4 +104,5 @@ ssh -N -L 5173:127.0.0.1:5173 -p <端口> <用户>@<服务器>
 uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
 (cd apps/web && pnpm test && pnpm build)
+(cd services/speech && uv run --with pytest --with httpx pytest -q)
 ```
