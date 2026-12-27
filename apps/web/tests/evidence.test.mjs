@@ -109,3 +109,10 @@ test('extractHtmlTable returns structured rows with spans and strips scripts/han
   assert.equal(rows[2].cells[0].text, '学生');
   assert.equal(api.extractHtmlTable('普通纯文本没有表格'), null);
 });
+
+test('tables keep empty cells aligned and never hide surrounding text', () => {
+  const table = '<table><tr><th>名称</th><th>对象</th><th>说明</th></tr><tr><td>A</td><td></td><td>第三列</td></tr></table>';
+  assert.deepEqual(api.extractHtmlTable(table)[1].cells.map(c => c.text), ['A', '', '第三列']);
+  assert.equal(api.extractHtmlTable('表前说明。' + table), null);
+  assert.match(api.htmlFragmentToText('表前说明。' + table), /表前说明。[\s\S]*第三列/);
+});

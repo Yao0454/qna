@@ -26,6 +26,7 @@ from .memory import memory, remember_preference
 from .middleware import LookupFirstMiddleware, middleware
 from .scope import create_reply_tool
 from .subagents import SKILL_ROOT, build_subagents
+from .voice import VoiceMiddleware
 
 # *   提示词里的学校名称，没有配置时用“学校”代替。
 SCHOOL = os.environ.get("QNA_SCHOOL_NAME", "").strip() or "学校"
@@ -77,11 +78,13 @@ def create_workbench_agent(
     checkpointer: BaseCheckpointSaver | None = None,
     store: BaseStore | None = None,
     preferences: str = "",
+    voice: bool = False,
 ) -> CompiledStateGraph:
     """组装一张父图并返回，不打开外部连接。
 
     data_tools 是已经连上的 MCP 工具。checkpointer 和 store 原样交给图，用来保存会话和偏好。
     preferences 是已经读出的用户偏好文本，空字符串表示没有偏好。
+    voice 表示语音对话，回答要短，便于朗读。
     专职步骤来自 subagents.SUBAGENT_DEFINITIONS，没有登记时不挂子代理。
     """
     selected = parent_model()
@@ -99,6 +102,8 @@ def create_workbench_agent(
     if tools:
         tools.append(create_reply_tool(data_tools))
         guards.append(LookupFirstMiddleware())
+    if voice:
+        guards.append(VoiceMiddleware())
     #!   没有偏好库时不提供“记住偏好”，避免模型写出无法保存的调用。
     if store is not None:
         tools.append(remember_preference)

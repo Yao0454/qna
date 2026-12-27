@@ -21,6 +21,8 @@ export function cleanForSpeech(input: string): string {
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[(\d+)\]\(#?[0-9a-z-]+\)/gi, '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    // 正文里的引用标记是 [f7d40a48]，不能念出来
+    .replace(/\s*\[[0-9a-f]{8}(?:[、,，\s]+[0-9a-f]{8})*\]/gi, '')
     .replace(/（\s*[0-9a-f]{8}\s*(?:[、,，\s]+\s*[0-9a-f]{8}\s*)*）/gi, '')
     .replace(/\(\s*[0-9a-f]{8}\s*\)/gi, '')
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')

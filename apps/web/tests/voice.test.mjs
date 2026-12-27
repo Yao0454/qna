@@ -41,6 +41,7 @@ test('cleanForSpeech removes markdown and citation markers for TTS', () => {
   assert.equal(clean.includes('a1b2c3d4'), false);
   assert.equal(clean.includes('-'), false);
   assert.match(clean, /创课工坊在图书馆三楼，开放到 21:30。/);
+  assert.equal(v.cleanForSpeech('工本费 **20 元** [f7d40a48][60065c25]。'), '工本费 20 元。');
 });
 
 test('subtitle shows only current 1-2 sentences and highlights numeric facts', () => {

@@ -8,9 +8,9 @@ export function defaultTitle(turn: Pick<Turn, 'question' | 'image'>) {
   return (turn.question || turn.image?.name || '图片').slice(0, 48);
 }
 
-/** 标题仍是第一句提问时才可以替换，用户改过的名字和已经概括的标题都不动。 */
+/** 标题仍是第一句提问时才可以替换，用户改过的名字和已经概括的标题都不动。语音打断后可能暂时没有提问，这时也算未概括。 */
 export function hasDefaultTitle(session: Session) {
-  return session.turns.length > 0 && session.title === defaultTitle(session.turns[0]);
+  return !session.turns.length || session.title === defaultTitle(session.turns[0]);
 }
 
 /** 用来概括标题的问答。不需要或暂时不能概括时返回 null。 */

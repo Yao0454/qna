@@ -18,8 +18,8 @@ def test_assistant_passes_history_to_the_graph_and_streams(monkeypatch):
     received = []
 
     @asynccontextmanager
-    async def connect(*, thread_id, persist_history):
-        assert thread_id is None and not persist_history
+    async def connect(*, thread_id, persist_history, voice):
+        assert thread_id is None and not persist_history and not voice
         yield object()
 
     async def events(graph, messages, *, parent_checkpoint_id):

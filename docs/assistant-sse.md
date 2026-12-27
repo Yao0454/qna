@@ -13,6 +13,7 @@
 - `run_id` 标识一轮请求，重复提交同一请求会重放已有事件。省略时不支持重放和停止。
 - 续聊提交同一个 `thread_id`、上一次成功回复的 `checkpoint_id`，以及仅包含本轮提问的 `messages`。
 - 没有 `checkpoint_id` 时，`messages` 可包含最多六轮已完成的问答和本轮提问。单条最多 4000 个字符，历史合计最多 8000 个字符。
+- 语音对话传 `mode: "voice"`，回答会更短、不用列表。这项要求只对本轮有效，不写入会话历史。
 - 可额外传 `image: {name, data_url}`，支持 10 MiB 以内的 PNG、JPEG 和 WebP。
 
 响应为 `text/event-stream`，每个事件有类型和 JSON `data`，同一条流共用 `trace_id`。

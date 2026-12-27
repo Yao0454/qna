@@ -35,6 +35,8 @@ export function extractHtmlTable(raw: string): HtmlTableRow[] | null {
   if (!/<table\b/i.test(input)) return null;
   const tableMatch = /<table\b[^>]*>([\s\S]*?)<\/table>/i.exec(input);
   if (!tableMatch) return null;
+  // 表格之外还有文字时改用纯文本展示，否则那部分原文会看不到
+  if (plainFragment(input.replace(tableMatch[0], ' '))) return null;
   const tableHtml = tableMatch[1];
 
   const clampSpan = (v: string | undefined) => {
@@ -58,7 +60,8 @@ export function extractHtmlTable(raw: string): HtmlTableRow[] | null {
         .map(b => plainFragment(b))
         .filter(Boolean);
       const text = blocks.join('\n').replace(/[\s｜|:：-]+$/g, '').trim();
-      if (!text) continue;
+      // 空单元格也要占位，否则后面的列会错位
+      if (!text && !lastOpen) continue;
       const tagName = lastOpen?.[1]?.toLowerCase() ?? '';
       const attrs = lastOpen?.[2] ?? '';
       const colspan = clampSpan(/\bcolspan\s*=\s*["']?(\d+)/i.exec(attrs)?.[1]);

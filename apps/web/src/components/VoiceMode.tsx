@@ -73,6 +73,7 @@ const VoiceMode = forwardRef<VoiceModeHandle, VoiceModeProps>(function VoiceMode
   const recRunningRef = useRef(false);
   const recStartingRef = useRef(false);
   const recRestartTimer = useRef<number | undefined>(undefined);
+  const recRestartDelay = useRef(240);
 
   const utterRef = useRef({ finalText: '', interim: '' });
   const autoSubmitTimerRef = useRef<number | undefined>(undefined);
@@ -263,19 +264,24 @@ const VoiceMode = forwardRef<VoiceModeHandle, VoiceModeProps>(function VoiceMode
       const wantRestart = !mutedRef.current && (phaseRef.current === 'listening' || phaseRef.current === 'speaking');
       if (wantRestart) {
         window.clearTimeout(recRestartTimer.current);
-        recRestartTimer.current = window.setTimeout(() => syncRecognition(), 240);
+        recRestartTimer.current = window.setTimeout(() => syncRecognition(), recRestartDelay.current);
       }
     };
     rec.onerror = (event) => {
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         onMutedChange(true);
         setNotice('麦克风权限被拒绝，请在浏览器中允许麦克风');
+      } else if (event.error === 'network') {
+        // 浏览器自带的识别依赖厂商的在线服务，连不上时要说明，否则看起来像没在听
+        recRestartDelay.current = 3000;
+        setNotice('连不上浏览器的语音识别服务，请检查网络或换用 Edge');
       }
       recRunningRef.current = false;
       recStartingRef.current = false;
     };
     rec.onresult = (event) => {
       if (leavingRef.current) return;
+      recRestartDelay.current = 240;
       let finals = '';
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {

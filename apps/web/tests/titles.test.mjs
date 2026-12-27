@@ -28,6 +28,8 @@ test('unfinished, failed and image-only turns wait', () => {
   assert.equal(defaultTitle(image), 'a.png');
   assert.equal(titleMessages(session('a.png', image)), null);
   assert.equal(titleMessages(session('')), null);
+  // 语音打断后原提问被移除，标题要能换成合并后的新提问
+  assert.equal(hasDefaultTitle(session('半句话')), true);
 });
 
 test('a greeting is retried only while early turns are added', () => {

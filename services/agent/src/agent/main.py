@@ -56,11 +56,11 @@ async def save_static_reply(messages, reply: str, *, thread_id: str, checkpoint_
 
 @asynccontextmanager
 async def open_agent(
-    *, thread_id: str | None = None, persist_history: bool = True
+    *, thread_id: str | None = None, persist_history: bool = True, voice: bool = False
 ) -> AsyncGenerator[CompiledStateGraph, None]:
     """打开一轮可以恢复的会话，离开时关闭工具服务和数据库连接。
 
-    persist_history 为假时不写检查点。
+    persist_history 为假时不写检查点。voice 为真时本轮按语音对话的要求作答。
     """
     session_key = thread_key(thread_id or uuid4().hex)
     DATA_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -80,6 +80,7 @@ async def open_agent(
             checkpointer=checkpointer,
             store=store,
             preferences=await load_preferences(store),
+            voice=voice,
         )
         yield agent.with_config(
             configurable={

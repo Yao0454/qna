@@ -22,6 +22,7 @@ from .model import summarize_reasoning
 from .safety import NORMAL, REPLIES, classify
 from .titles import summarize_title
 from .turn_runner import TurnRunner
+from .voice import spoken_question
 
 log = logging.getLogger(__name__)
 
@@ -71,9 +72,12 @@ class AssistantRequest(BaseModel):
     thread_id: ThreadId | None = None
     checkpoint_id: CheckpointId | None = None
     image: ChatImage | None = None
+    mode: Literal["voice"] | None = None
 
     @model_validator(mode="after")
     def conversation_order(self):
+        if self.mode == "voice":
+            self.messages[-1].content = spoken_question(self.messages[-1].content)
         if self.checkpoint_id is not None and (self.thread_id is None or len(self.messages) != 1):
             raise ValueError("续聊须提供会话编号，且只发送本轮提问")
         roles = ["user" if i % 2 == 0 else "assistant" for i in range(len(self.messages))]
@@ -144,7 +148,9 @@ async def answer_events(request, trace, *, started=None):
 
     async def run():
         async with open_agent(
-            thread_id=request.thread_id, persist_history=request.thread_id is not None
+            thread_id=request.thread_id,
+            persist_history=request.thread_id is not None,
+            voice=request.mode == "voice",
         ) as graph:
             if request.checkpoint_id:
                 snapshot = await graph.aget_state(
