@@ -4,16 +4,23 @@ import { ChevronDown, Maximize2, Minimize2, Search, X } from 'lucide-react';
 import type { Turn } from '../types';
 import {
   buildEvidenceModel,
+  extractHtmlTable,
   extractKeywords,
   splitKeywordHighlights,
   type EvidenceCardData,
 } from '../evidence';
 import '../evidence.css';
 
-function Excerpt({ text, keywords }: { text: string; keywords: string[] }) {
-  const textRef = useRef<HTMLParagraphElement>(null);
+function HighlightedText({ text, keywords }: { text: string; keywords: string[] }) {
+  const segments = useMemo(() => splitKeywordHighlights(text, keywords), [text, keywords]);
+  return <>{segments.map((seg, i) => seg.mark ? <mark key={i}>{seg.text}</mark> : <span key={i}>{seg.text}</span>)}</>;
+}
+
+function Excerpt({ text, rawText, keywords }: { text: string; rawText?: string; keywords: string[] }) {
+  const textRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [clampedOverflow, setClampedOverflow] = useState(false);
+  const tableRows = useMemo(() => (rawText ? extractHtmlTable(rawText) : null), [rawText]);
 
   useEffect(() => { setExpanded(false); }, [text]);
 
@@ -22,23 +29,35 @@ function Excerpt({ text, keywords }: { text: string; keywords: string[] }) {
     if (!node) return;
     const measure = () => {
       const lineHeight = parseFloat(getComputedStyle(node).lineHeight) || 21.45;
+      const maxH = parseFloat(getComputedStyle(node).maxHeight) || lineHeight * 4 + 4;
       const height = node.getBoundingClientRect().height;
       setClampedOverflow(node.getAttribute('data-clamped') === 'true'
         ? node.scrollHeight > node.clientHeight + 2
-        : height > lineHeight * 4 + 2);
+        : height > maxH + 2);
     };
     measure();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     observer?.observe(node);
     return () => observer?.disconnect();
-  }, [text, expanded]);
-
-  const segments = useMemo(() => splitKeywordHighlights(text, keywords), [text, keywords]);
+  }, [text, expanded, tableRows]);
 
   return <div className="ev-excerpt">
-    <p ref={textRef} className="ev-excerpt-text" data-clamped={!expanded}>
-      {segments.map((seg, i) => seg.mark ? <mark key={i}>{seg.text}</mark> : <span key={i}>{seg.text}</span>)}
-    </p>
+    <div ref={textRef} className="ev-excerpt-text" data-clamped={!expanded} data-html={tableRows ? 'true' : undefined}>
+      {tableRows ? <div className="ev-html-table-wrap">
+        <table className="ev-html-table">
+          <tbody>
+            {tableRows.map((row, ri) => <tr key={ri}>
+              {row.cells.map((cell, ci) => {
+                const Tag = row.header || cell.th ? 'th' : 'td';
+                return <Tag key={ci} colSpan={cell.colSpan} rowSpan={cell.rowSpan}>
+                  <HighlightedText text={cell.text} keywords={keywords} />
+                </Tag>;
+              })}
+            </tr>)}
+          </tbody>
+        </table>
+      </div> : <HighlightedText text={text} keywords={keywords} />}
+    </div>
     {(clampedOverflow || expanded) && <div className="ev-excerpt-foot">
       <button type="button" className="ev-expand-btn" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
         <span>{expanded ? '收起' : '展开全文'}</span>
@@ -60,7 +79,7 @@ function SourceCard({ card, keywords, selected }: { card: EvidenceCardData; keyw
       {card.section && card.page !== null && <span className="ev-meta-dot" aria-hidden="true">·</span>}
       {card.page !== null && <span className="ev-meta-page">第 {card.page} 页</span>}
     </div>}
-    {card.body && <Excerpt text={card.body} keywords={keywords} />}
+    {(card.body || card.rawBody) && <Excerpt text={card.body} rawText={card.rawBody} keywords={keywords} />}
   </article>;
 }
 

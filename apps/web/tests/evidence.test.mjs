@@ -80,3 +80,32 @@ test('each cited passage keeps its own number and reference', () => {
     [1, 'aaaa1111', '办法', '14', '工本费 20 元。'], [2, 'bbbb2222', '办法', '14', '卡片作废。'],
   ]);
 });
+
+test('htmlFragmentToText converts messy HTML table chunks into clean row lines without tags', () => {
+  const messy = `<table> <tbody> <tr> <td><p><strong><strong>无线网络信号</strong></strong></p></td> <td> <p><strong>服务类型</strong></p> </td><p><strong>认证方式</strong></p></td> <p><strong>服务说明</strong></p></td> </tr> <tr> <td rowspan="2">SCUEC</td> <td><p>教职工</p></td> <td rowspan="2">网页(Portal)认证</td> <td><p>具有学校统一分配的工/学号&amp;密码登录&nbsp;。</p></td> </tr> </tbody> </table>`;
+  const out = api.cleanBodyText(messy);
+  assert.ok(!/[<>]|table|tbody|<strong/i.test(out), `tags must be removed, got: ${out}`);
+  assert.ok(out.includes('无线网络信号 ｜ 服务类型 ｜ 认证方式 ｜ 服务说明'), out);
+  assert.ok(out.includes('SCUEC ｜ 教职工 ｜ 网页(Portal)认证 ｜ 具有学校统一分配的工/学号&密码登录 。'), out);
+  const lines = out.split('\n');
+  assert.equal(lines.length, 2);
+
+  const normal = api.cleanBodyText('正常纯文本 **加粗** 内容，保持 a < b 不被误删。');
+  assert.equal(normal, '正常纯文本 加粗 内容，保持 a < b 不被误删。');
+});
+
+test('extractHtmlTable returns structured rows with spans and strips scripts/handlers', () => {
+  const raw = `<table onclick="alert(1)"><thead><tr><th>信号</th><th>类型</th></tr></thead><tbody>
+    <tr><td rowspan="2">SCUEC</td><td><strong>教职工</strong></td></tr>
+    <tr><td><p>学生</p><script>alert(2)</script></td></tr>
+  </tbody></table>`;
+  const rows = api.extractHtmlTable(raw);
+  assert.ok(rows);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].header, true);
+  assert.equal(rows[1].cells[0].text, 'SCUEC');
+  assert.equal(rows[1].cells[0].rowSpan, 2);
+  assert.equal(rows[2].cells.length, 1);
+  assert.equal(rows[2].cells[0].text, '学生');
+  assert.equal(api.extractHtmlTable('普通纯文本没有表格'), null);
+});
