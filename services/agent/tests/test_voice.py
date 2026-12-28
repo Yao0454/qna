@@ -2,13 +2,16 @@
 
 from agent import main as agent_main
 from agent import server
+from agent.model import NO_THINKING
 from agent.voice import (
     SEARCH_AGAIN,
     TEXT_NOTE,
     VOICE_INSTRUCTION,
     VOICE_MARK,
     CompleteAnswerMiddleware,
+    VoiceMiddleware,
     spoken_question,
+    unseen_names,
 )
 from fastapi.testclient import TestClient
 from langchain.agents.middleware import ModelRequest
@@ -74,5 +77,31 @@ def test_complete_answer_note_follows_search_results_only():
     assert later.messages[-1].text.endswith(SEARCH_AGAIN)
 
     chat = ToolMessage("提示", tool_call_id="1", name="reply_without_lookup")
-    for untouched in (request(asked), request(asked, chat)):
-        assert note(untouched) is untouched
+    assert note(request(asked)).messages == [asked]
+    replied = note(request(asked, chat))
+    assert replied.messages == [asked, chat]
+    assert replied.model_settings["extra_body"] == NO_THINKING
+
+
+def test_names_missing_from_the_results_are_pointed_out():
+    def found(text, ident="1"):
+        result = '{"query": "WebVPN 地址", "passages": [{"text": "' + text + '"}]}'
+        return ToolMessage(result, tool_call_id=ident, name="search_knowledge")
+
+    def names(*messages):
+        return unseen_names(ModelRequest(model=None, messages=list(messages)))
+
+    asked = HumanMessage("怎么访问 WebVPN")
+    # 结果里重复的查询词不算资料。
+    assert "“WebVPN”" in names(asked, found("L2TP 客户端"))
+    assert names(asked, found("登录 webvpn 后访问")) == ""
+    assert names(asked, found("webvpn"), found("L2TP", "2")) == ""
+    assert names(HumanMessage("补卡多少钱"), found("20 元")) == ""
+    assert names(asked) == ""
+    # 上一轮查到的不算本轮。
+    assert "WebVPN" in names(asked, found("webvpn"), asked, found("L2TP", "2"))
+
+    spoken = VoiceMiddleware().with_instruction(
+        ModelRequest(model=None, messages=[asked, found("L2TP 客户端")])
+    )
+    assert "名称核对" in spoken.messages[-1].text

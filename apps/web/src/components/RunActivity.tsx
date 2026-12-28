@@ -122,29 +122,33 @@ export default function RunActivity({ turn, running, onEvidence }: {
   const thinkingSteps = records.filter(row => row.kind === 'thinking');
   const thinkingMs = thinkingSteps.reduce((sum, row) => sum + (row.duration_ms ?? 0), 0);
   const count = records.length;
-  const activeId = current?.step_id;
-  const [timer, setTimer] = useState({ id: '', seconds: '0.0' });
-  const elapsedSeconds = timer.id === activeId ? timer.seconds : '0.0';
+  const [elapsedSeconds, setElapsedSeconds] = useState('0.0');
+  // 从提问一直走到答完，不随步骤重新计时
   useEffect(() => {
-    if (!running || !activeId) return;
+    if (!running) return;
     const startedAt = performance.now();
     const interval = window.setInterval(
       // 每半秒跳一次；按半秒取整，避免定时器抖动造成 0.4、0.9 这类读数
-      () => setTimer({ id: activeId, seconds: (Math.round((performance.now() - startedAt) / 500) / 2).toFixed(1) }), 500);
+      () => setElapsedSeconds((Math.round((performance.now() - startedAt) / 500) / 2).toFixed(1)), 500);
     return () => {
       window.clearInterval(interval);
-      setTimer({ id: '', seconds: '0.0' });
+      setElapsedSeconds('0.0');
     };
-  }, [activeId, running]);
+  }, [running]);
   if (!running && !count && turn.duration_ms === undefined) return null;
   const liveNote = turn.progressTextId?.startsWith('thinking-') ? turn.progressText : undefined;
-  const summary = reportText(liveNote ?? '', turn.citations ?? [])
+  // 还没有思考摘要时，显示正在做的步骤；连接服务只有几毫秒，不单独显示
+  const searched = records.some(row => row.tool || row.kind === 'thinking');
+  const step = !running || turn.text ? ''
+    : current?.tool || current?.kind === 'thinking' ? progressLabel(current)
+      : searched ? '正在整理资料' : '正在理解问题';
+  const summary = reportText(liveNote ?? step, turn.citations ?? [])
     .replace(/\[\d+\]\(#[^)]+\)/g, '').replace(/^[#>*\s]+/u, '').replace(/\*\*/g, '').trim();
   const header = <>
     {running && <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>}
     {summary && <StageSlot text={summary} />}
     {!running && thinkingMs > 0 && <span className="run-meta">分析 {duration(thinkingMs)}</span>}
-    {running && current?.kind === 'thinking' && <RollingSeconds key={activeId} seconds={elapsedSeconds} />}
+    {running && <RollingSeconds seconds={elapsedSeconds} />}
     {!running && count > 0 && <span className="run-meta">{count} 个步骤</span>}
     {!running && turn.duration_ms !== undefined && <time className="run-meta">{duration(turn.duration_ms)}</time>}
     {count > 0 && <ChevronRight className="run-chevron" size={13} aria-hidden="true" />}

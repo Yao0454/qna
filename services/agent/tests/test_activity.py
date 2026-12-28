@@ -117,23 +117,23 @@ def test_deepagent_distinguishes_indexed_and_read_skills(monkeypatch):
     asyncio.run(check())
 
 
-def test_fast_lookup_preserves_full_thinking_for_analysis():
-    from agent.model import local_model
-    from langchain_core.messages import HumanMessage
+def test_thinking_is_short_and_only_after_the_search():
+    from agent.model import NO_THINKING, THINKING_TOKENS, local_model
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-    # *   默认不思考，用 QNA_MODEL_THINKING 打开后才分快慢。
-    default = local_model._get_request_payload([HumanMessage("综合分析这几份文档的差异。")])
-    assert default["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+    asked = HumanMessage("校园卡丢了怎么办")
+    call = {"name": "search_knowledge", "id": "1", "args": {"query": "补卡"}}
+    search = AIMessage("", tool_calls=[call])
+    found = ToolMessage("原文", tool_call_id="1")
 
-    def options(prompt):
-        thinking = {"chat_template_kwargs": {"enable_thinking": True}}
-        return local_model._get_request_payload([HumanMessage(prompt)], extra_body=thinking)[
-            "extra_body"
-        ]
+    def options(*messages, **kwargs):
+        return local_model._get_request_payload(list(messages), **kwargs)["extra_body"]
 
-    assert options("查一下这份文档的发布日期。")["thinking_token_budget"] == 64
-    assert "thinking_token_budget" not in options("用两句话解释这条规定为什么存在。")
-    assert options("综合分析这几份文档的差异。")["chat_template_kwargs"]["enable_thinking"]
+    assert options(asked) == NO_THINKING
+    answering = options(asked, search, found)
+    assert answering["thinking_token_budget"] == THINKING_TOKENS
+    assert answering["chat_template_kwargs"]["enable_thinking"]
+    assert options(asked, extra_body=NO_THINKING) == NO_THINKING
 
 
 def test_live_notes_come_from_reasoning_and_expire_before_the_answer():

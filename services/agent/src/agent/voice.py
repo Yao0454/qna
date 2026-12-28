@@ -1,7 +1,11 @@
 """语音和文字对话各自的回答要求。只在调用模型时附在提问后面，不写进会话历史。"""
 
+import re
+
 from langchain.agents.middleware import AgentMiddleware, ModelRequest
 from langchain_core.messages import HumanMessage, ToolMessage
+
+from .model import NO_THINKING
 
 # *   旧版网页会把同样的要求接在提问后面，用这个标记识别。
 VOICE_MARK = "【语音对话要求】"
@@ -9,6 +13,7 @@ VOICE_INSTRUCTION = (
     "这是语音对话，你的回答会直接念给用户听。像熟悉情况的学姐当面回答同学那样说话，自然、亲切，不要像念通知。"
     "先看资料有没有直接写到用户问的事。没有写到时，整个回答只有这一句：“这个我暂时没查到，可以问问学校相关部门。”"
     "这时不能说可以、不可以、能或者不能，因为没查到不等于不允许。"
+    "名称相近或账号相同的系统不是同一个，例如用户问怎么登录信息门户，资料只写了用信息门户的账号登录校园网，就是没有写到。"
     "写到了就先说答案；还写了和这个问题直接有关的要求时，再补一句；没有就不补。一共两到三句，80 字以内。"
     "用日常口语和短句，前后句子自然接上，可以用“先”“然后”“另外”这类词。"
     "时间、金额写成说话的样子，例如“晚上十一点半”“早上六点”“二十块钱”；电话号码照写数字。"
@@ -18,11 +23,22 @@ VOICE_INSTRUCTION = (
     "说完就停，不要用“需要的话可以告诉我”“需要我帮你查吗”这类话结尾。"
 )
 
+# *   语音不思考，容易把相近的系统当成同一个，查到资料后再提醒一次。
+VOICE_CHECK = (
+    "【回答前核对】以上资料有没有直接写到用户问的那件事？名称相近或账号相同的系统不是同一个："
+    "资料只写了用甲系统的账号登录乙系统时，用户问怎么登录甲系统，就是没有写到。"
+    "没有写到时只回答：“这个我暂时没查到，可以问问学校相关部门。”"
+)
+
 # *   文字对话的要求附在检索结果后面。写在系统提示词里时，小模型常漏掉费用和地点；
 # *   接在用户的话后面时，它会把要求当成用户说的话来回应。
 TEXT_NOTE = """\
 【回答要求】用用户提问的语言回答。前面较短的回答可能来自语音对话，不要沿用它们的长度和结论。
-先判断用户问的是哪一类，再按对应的写法回答。
+先核对名称：用户问的是哪个系统、业务或物品，资料里讲的是不是同一个。名称相近、账号相同或用途类似的，都不是同一个。\
+例如资料写“用信息门户的账号密码登录校园网”，讲的是怎么登录校园网，不是怎么登录信息门户，不能拿来回答“怎么登录信息门户”。\
+只有别的系统的资料时，按第五类回答。\
+资料里有同名的业务时，用户问的就是它，直接回答，不要反问，也不要讲资料以外的同名业务。
+再判断用户问的是哪一类，按对应的写法回答。
 
 一、怎么办、怎么办理、怎么使用：写成完整的办事说明，让用户看完不用再去翻原文。
 - 开头用两三句话概括怎么办，写明依据的文件名，有条款号时写出条款号。
@@ -65,15 +81,59 @@ SEARCH_AGAIN = """
 针对它换一个问法再检索一次，然后把两次的资料合起来回答。其他问题资料足够时直接回答。"""
 
 
+# *   英文名称，例如 WebVPN、eduroam。中文没有词的边界，靠上面的规则核对。
+NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{2,}")
+
+
+def unseen_names(request: ModelRequest) -> str:
+    """用户问到的英文名称在本轮资料里一次都没出现时，提醒模型不要拿相近的内容代替。"""
+    found = ""
+    for message in reversed(request.messages):
+        if isinstance(message, HumanMessage):
+            names = dict.fromkeys(NAME.findall(spoken_question(message.text)))
+            break
+        # *   结果开头会重复查询词，只看资料片段。
+        if isinstance(message, ToolMessage) and message.name == "search_knowledge":
+            found += message.text.partition('"passages"')[2].lower()
+    else:
+        return ""
+    missing = [name for name in names if name.lower() not in found]
+    if not found or not missing:
+        return ""
+    return (
+        f"\n\n【名称核对】以上资料里没有出现“{'、'.join(missing)}”，讲的是别的系统或业务，"
+        "不能当成它的使用方法、地址或账号来回答。"
+    )
+
+
 def spoken_question(content: str) -> str:
     """去掉网页端附加的要求，只留用户说的话。安全分类和会话历史都用它。"""
     return content.partition(VOICE_MARK)[0].strip() or content
 
 
+def after_search(request: ModelRequest, note: str) -> ModelRequest:
+    """最后一条消息是检索结果时，把提醒接在它后面，图状态保持不变。"""
+    last = request.messages[-1]
+    if not note or not isinstance(last, ToolMessage) or last.name != "search_knowledge":
+        return request
+    content = (
+        f"{last.content}\n\n{note}"
+        if isinstance(last.content, str)
+        else [*last.content, {"type": "text", "text": note}]
+    )
+    return request.override(
+        messages=[*request.messages[:-1], last.model_copy(update={"content": content})]
+    )
+
+
 class VoiceMiddleware(AgentMiddleware):
-    """把语音要求临时接在本轮提问后面，图状态保持不变，不影响之后的文字对话。"""
+    """把语音要求临时接在本轮提问后面，并关掉思考让朗读尽早开始。
+
+    图状态保持不变，不影响之后的文字对话。
+    """
 
     def with_instruction(self, request: ModelRequest) -> ModelRequest:
+        request = after_search(request, VOICE_CHECK + unseen_names(request))
         messages = list(request.messages)
         for index in range(len(messages) - 1, -1, -1):
             message = messages[index]
@@ -82,7 +142,8 @@ class VoiceMiddleware(AgentMiddleware):
                     content = f"{message.content}\n\n{VOICE_MARK}{VOICE_INSTRUCTION}"
                     messages[index] = message.model_copy(update={"content": content})
                 break
-        return request.override(messages=messages)
+        settings = {**request.model_settings, "extra_body": NO_THINKING}
+        return request.override(messages=messages, model_settings=settings)
 
     def wrap_model_call(self, request, handler):
         return handler(self.with_instruction(request))
@@ -105,18 +166,12 @@ class CompleteAnswerMiddleware(AgentMiddleware):
         return count
 
     def with_note(self, request: ModelRequest) -> ModelRequest:
-        last = request.messages[-1]
-        if not isinstance(last, ToolMessage) or last.name != "search_knowledge":
-            return request
+        # *   寒暄等不查资料的回复没有要核对的内容，不用思考。
+        if getattr(request.messages[-1], "name", None) == "reply_without_lookup":
+            settings = {**request.model_settings, "extra_body": NO_THINKING}
+            return request.override(model_settings=settings)
         note = TEXT_NOTE if self.searches(request) > 1 else TEXT_NOTE + SEARCH_AGAIN
-        content = (
-            f"{last.content}\n\n{note}"
-            if isinstance(last.content, str)
-            else [*last.content, {"type": "text", "text": note}]
-        )
-        return request.override(
-            messages=[*request.messages[:-1], last.model_copy(update={"content": content})]
-        )
+        return after_search(request, note + unseen_names(request))
 
     def wrap_model_call(self, request, handler):
         return handler(self.with_note(request))

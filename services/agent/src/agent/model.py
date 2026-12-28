@@ -12,8 +12,10 @@ from langchain_openai import ChatOpenAI
 from .activity import NoteEdit, capture_reasoning
 
 REPLY_MAX_TOKENS = 40_960
-# *   每次检索后思考约 10 秒，回答质量没有提高，默认关闭，出字从十几秒降到几秒。
-THINKING = os.environ.get("QNA_MODEL_THINKING", "").lower() in {"1", "true"}
+# *   查到资料后最多思考这么多 token，网页据此显示思考摘要。不限制时要多等约 10 秒，回答质量没有提高。
+# *   设为 0 就不思考。
+THINKING_TOKENS = int(os.environ.get("QNA_THINKING_TOKENS") or 128)
+NO_THINKING = {"chat_template_kwargs": {"enable_thinking": False}}
 
 
 def local_url(value: str) -> str:
@@ -72,18 +74,11 @@ class LocalChatModel(ChatOpenAI):
             return payload
         if payload.get("stream"):
             payload["extra_body"] = {**payload["extra_body"], "return_token_ids": True}
-        question = next(
-            (m.get("content") for m in reversed(payload["messages"]) if m["role"] == "user"), None
-        )
-        # Reserve the fast path for short, single-purpose lookups and calculations.
-        # An unrestricted thinking budget is important for open-ended analysis.
-        if (
-            isinstance(question, str)
-            and len(question) <= 120
-            and re.search(r"查一下|是多少|算出|算一下|一句话|两句话", question)
-            and not re.search(r"原因|为什么|综合|对比|推断|详细|风险", question)
-        ):
-            payload["extra_body"] = {**payload["extra_body"], "thinking_token_budget": 64}
+        # *   决定查什么和寒暄时不用想，查到资料后再核对。
+        if payload["messages"][-1]["role"] != "tool":
+            payload["extra_body"] = {**payload["extra_body"], **NO_THINKING}
+            return payload
+        payload["extra_body"] = {**payload["extra_body"], "thinking_token_budget": THINKING_TOKENS}
         return payload
 
     def _convert_chunk_to_generation_chunk(self, chunk, default_chunk_class, base_generation_info):
@@ -130,7 +125,7 @@ def get_local_model(model_id: str) -> ChatOpenAI:
         http_async_client=_http_async_client,
         timeout=1200,
         max_retries=0,
-        extra_body={"chat_template_kwargs": {"enable_thinking": THINKING}},
+        extra_body={"chat_template_kwargs": {"enable_thinking": THINKING_TOKENS > 0}},
     )
 
 
