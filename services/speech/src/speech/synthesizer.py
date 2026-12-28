@@ -5,14 +5,52 @@ import importlib.util
 import logging
 import os
 import time
-from collections.abc import Iterator
+from collections import deque
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 log = logging.getLogger(__name__)
 
 TALKER = "qwen-talker-1.7b-customvoice-Q4_K_M.gguf"
 CODEC = "qwen-tokenizer-12hz-Q8_0.gguf"
-STYLE = "用亲切、温柔、和蔼的语气说话，像学姐耐心地给新同学解答问题，自然放松，语速适中。"
+STYLE = "用轻快自然的口语说话，语速稍快，一口气说完，语气亲切，不要一字一顿，不要像播音。"
+# *   每段都用同一个种子，前后两段的音色和语气才一致。
+SEED = 7
+TEMPERATURE = 0.6
+# *   20 毫秒一格，音量低于 SILENCE 算停顿。模型常在标点处停近一秒，超出的部分剪掉，
+# *   保留停顿的开头和结尾，下一个字的起音才不会被切掉。
+FRAME = 480
+SILENCE = 0.012
+PAUSE_HEAD = 12
+PAUSE_TAIL = 5
+
+
+def shorten_pauses(chunks: Iterable) -> Iterator:
+    """把过长的停顿缩短到约 0.35 秒，边收边返回。"""
+    import numpy as np
+
+    rest = np.zeros(0, dtype=np.float32)
+    quiet = 0
+    tail = deque(maxlen=PAUSE_TAIL)
+    for chunk in chunks:
+        rest = np.concatenate([rest, chunk])
+        usable = len(rest) // FRAME * FRAME
+        ready = []
+        for frame in rest[:usable].reshape(-1, FRAME):
+            if np.sqrt(np.mean(frame**2)) >= SILENCE:
+                ready += [*tail, frame]
+                tail.clear()
+                quiet = 0
+            elif quiet < PAUSE_HEAD:
+                ready.append(frame)
+                quiet += 1
+            else:
+                tail.append(frame)
+        rest = rest[usable:]
+        if ready:
+            yield np.concatenate(ready)
+    if len(rest) or tail:
+        yield np.concatenate([*tail, rest])
 
 
 def load_native() -> str | None:
@@ -93,6 +131,8 @@ class Synthesizer:
             # *   每秒约 12.5 步。按字数给上限，偶尔停不下来时不会一直念下去。
             max_new_tokens=min(700, 60 + len(text) * 8),
             codec_chunk_sec=0.32,
+            seed=SEED,
+            temperature=TEMPERATURE,
         )
 
     def speak(self, text: str) -> Iterator[bytes]:
@@ -102,7 +142,7 @@ class Synthesizer:
         self._load()
         stream = self._stream(text)
         try:
-            for audio, _ in stream:
+            for audio in shorten_pauses(audio for audio, _ in stream):
                 yield (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
         finally:
             stream.close()

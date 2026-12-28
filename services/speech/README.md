@@ -38,7 +38,7 @@ cd services/speech && uv sync --no-dev && ./build-native.sh
 只监听 `127.0.0.1:8767`，由网页服务转发 `/api/speech`。
 
 - `WebSocket /api/speech/listen`：持续发送 16 kHz、16 位、单声道录音，每包不超过 2 秒。服务返回 `{"type": "partial", "text"}`（会变化的中间结果）和 `{"type": "final", "text"}`（一句说完）。发送文本 `reset` 会丢弃当前这句。
-- `POST /api/speech/speak`，正文 `{"text": "一句话"}`，最多 200 字：边合成边返回 24 kHz、16 位、单声道声音。断开连接就停止合成。
+- `POST /api/speech/speak`，正文 `{"text": "一段话"}`，最多 200 字：边合成边返回 24 kHz、16 位、单声道声音，过长的停顿会缩短。几句话放在一起合成，语气比逐句合成连贯。断开连接就停止合成。
 - `GET /api/speech/status`：模型加载完后才会响应。
 
 ## 配置
@@ -47,7 +47,7 @@ cd services/speech && uv sync --no-dev && ./build-native.sh
 |---|---|---|
 | `QNA_SPEECH_PORT` | `8767` | 监听端口 |
 | `QNA_TTS_SPEAKER` | `serena` | 朗读的声音，`vivian` 是更明亮的女声 |
-| `QNA_TTS_STYLE` | 亲切、温柔、和蔼 | 用一句话描述说话的语气 |
+| `QNA_TTS_STYLE` | 轻快自然的口语 | 用一句话描述说话的语气 |
 | `QNA_ASR_SILENCE` | `0.8` | 停顿多少秒算说完一句 |
 
 ## 测试

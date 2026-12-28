@@ -172,3 +172,24 @@ def test_sentences_microphones_and_idle_checks_do_not_block_each_other(monkeypat
             assert len(reply.result(timeout=5).content) == 80
         idle.result(timeout=5)
         assert state.waiting == 0
+
+
+def test_long_pauses_are_shortened_without_touching_speech():
+    from speech.synthesizer import FRAME as STEP
+    from speech.synthesizer import PAUSE_HEAD, PAUSE_TAIL, shorten_pauses
+
+    def sound(frames):
+        return np.full(frames * STEP, 0.1, dtype=np.float32)
+
+    def quiet(frames):
+        return np.linspace(0, 0.001, frames * STEP, dtype=np.float32)
+
+    short, long = quiet(10), quiet(50)
+    audio = np.concatenate([sound(3), short, sound(4), long, sound(2), np.full(7, 0.1)])
+    head, tail = long[: PAUSE_HEAD * STEP], long[-PAUSE_TAIL * STEP :]
+    expected = np.concatenate([sound(3), short, sound(4), head, tail, sound(2), np.full(7, 0.1)])
+    # *   分段的位置不影响结果，也不会把整段都攒着。
+    for size in (100, STEP, 7680, len(audio)):
+        parts = [audio[i : i + size] for i in range(0, len(audio), size)]
+        np.testing.assert_array_equal(np.concatenate(list(shorten_pauses(parts))), expected)
+    assert len(next(shorten_pauses(iter([sound(2), sound(2)])))) == 2 * STEP
