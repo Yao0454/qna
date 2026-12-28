@@ -3,6 +3,7 @@
 from agent import main as agent_main
 from agent import server
 from agent.voice import (
+    SEARCH_AGAIN,
     TEXT_NOTE,
     VOICE_INSTRUCTION,
     VOICE_MARK,
@@ -61,10 +62,16 @@ def test_complete_answer_note_follows_search_results_only():
 
     found = ToolMessage("原文", tool_call_id="1", name="search_knowledge")
     sent = note(request(asked, found))
-    assert [m.text for m in sent.messages] == ["卡丢了怎么办", f"原文\n\n{TEXT_NOTE}"]
+    assert [m.text for m in sent.messages] == ["卡丢了怎么办", f"原文\n\n{TEXT_NOTE}{SEARCH_AGAIN}"]
     assert found.content == "原文"
     blocks = found.model_copy(update={"content": [{"type": "text", "text": "原文"}]})
-    assert note(request(asked, blocks)).messages[-1].content[-1]["text"] == TEXT_NOTE
+    assert note(request(asked, blocks)).messages[-1].content[-1]["text"] == TEXT_NOTE + SEARCH_AGAIN
+
+    # 补查只在本轮第一次检索后提醒，上一轮的检索不算。
+    again = found.model_copy(update={"tool_call_id": "2"})
+    assert note(request(asked, found, again)).messages[-1].text == f"原文\n\n{TEXT_NOTE}"
+    later = note(request(asked, found, HumanMessage("在哪办"), again))
+    assert later.messages[-1].text.endswith(SEARCH_AGAIN)
 
     chat = ToolMessage("提示", tool_call_id="1", name="reply_without_lookup")
     for untouched in (request(asked), request(asked, chat)):

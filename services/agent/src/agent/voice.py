@@ -14,13 +14,43 @@ VOICE_INSTRUCTION = (
 
 # *   文字对话的要求附在检索结果后面。写在系统提示词里时，小模型常漏掉费用和地点；
 # *   接在用户的话后面时，它会把要求当成用户说的话来回应。
-TEXT_NOTE = (
-    "【回答要求】用用户提问的语言回答。前面较短的回答可能来自语音对话，不要沿用它们的长度和结论。"
-    "用户问怎么办、怎么办理时，按顺序写清先做什么、去哪里、带什么、多少钱、联系谁，"
-    "金额、房间号和电话写具体数字。以上资料缺哪一项，就先单独查那一项再回答；"
-    "查过仍然没有的，最后用一句话说明资料里没有写。不要反问用户要不要帮忙查。"
-    "用户只问一个事实，或要求简短时，直接简短回答。"
-)
+TEXT_NOTE = """\
+【回答要求】用用户提问的语言回答。前面较短的回答可能来自语音对话，不要沿用它们的长度和结论。
+先判断用户问的是哪一类，再按对应的写法回答。
+
+一、怎么办、怎么办理、怎么使用：写成完整的办事说明，让用户看完不用再去翻原文。
+- 开头用两三句话概括怎么办，写明依据的文件名，有条款号时写出条款号。
+- 接着用“## 办理步骤”按先后顺序写成 1. 2. 3. 的编号列表。每一步先用加粗的几个字概括动作，例如“**挂失**”“**补办新卡**”，\
+再用一到三句话写清资料里这一步的做法、地点或渠道、条件，以及不这样做的后果。东西丢失时第一步是挂失。\
+资料只要求做某一步、没有写怎么做或在哪里做时，就写“资料没有写具体的办理方式”，不要从别的内容里找一个渠道填上。
+- 其余内容按资料实际写到的分小标题，例如材料与费用、地点与联系方式、注意事项。\
+有效期、密码、例外情况、责任由谁承担等和这件事直接有关的规定都要写。步骤里写过的内容不再重复。
+
+二、有什么规定、讲了什么、怎么收费：开头概括并写明依据的文件，再按资料内容分小标题展开，每一点写成完整的句子。
+
+三、只问时间、金额、地点、电话等一个事实：写成一小段，写明答案、适用对象、例外情况和依据的文件，不分小标题。
+
+四、用户要求简短：按用户的要求写。
+
+五、资料没有回答用户的问题：两三句话说明没有收录，不要拿不相关的资料凑篇幅。
+
+内容必须准确：
+- 只写以上资料里明确写到的内容，篇幅由资料决定，不用常识补充，不推测。\
+资料没有提到费用时，不能写成免费或无需缴费。
+- 一件事的办理方式不能套用到另一件事上。例如资料写“可通过圈存机、网站、电话等方式修改密码”，这些就只是修改密码的方式，不能写成挂失的方式。
+- 不同文件或条款对同一类事情各有规定时，分别写清各自适用的情况，不能把一条里的时限、金额和另一条里的部门、对象拼成一句。\
+例如一份文件规定甲类事件一小时内报 A 部门，另一份只规定乙类事件报 B 部门，就不能写成一小时内报 B 部门。
+- 资料只针对某一类人或某一项业务时，要照实写明，不能写成所有人都适用。\
+例如资料只写了教工办副卡的地点，就写“教工办理副卡在某处，其他人的办理地点资料里没有写”。
+- 金额、房间号、电话和网址照抄原文。查过仍然没有的关键信息，最后用一句话说明资料里没有写。
+- 每个写到资料内容的句子和列表项，末尾都要抄上它所在片段的引用标记，只用一层方括号，步骤和注意事项也一样。
+用专业、平实的书面语，不用语气词和表情符号，不要反问用户要不要帮忙查。"""
+# *   小模型常查一次就作答，第一次检索后单独提醒它补查。
+SEARCH_AGAIN = """
+
+【补充检索】这是本轮第一次检索。用户问怎么办或怎么办理时，先不要回答：\
+找出以上资料还没有写清的一项，例如具体地点、联系电话、费用、办理方式或前置条件，\
+针对它换一个问法再检索一次，然后把两次的资料合起来回答。其他问题资料足够时直接回答。"""
 
 
 def spoken_question(content: str) -> str:
@@ -52,14 +82,25 @@ class VoiceMiddleware(AgentMiddleware):
 class CompleteAnswerMiddleware(AgentMiddleware):
     """文字对话查到资料后，提醒模型把办事需要的信息写全。只改发给模型的内容。"""
 
+    @staticmethod
+    def searches(request: ModelRequest) -> int:
+        """本轮已经检索了几次。"""
+        count = 0
+        for message in reversed(request.messages):
+            if isinstance(message, HumanMessage):
+                break
+            count += isinstance(message, ToolMessage) and message.name == "search_knowledge"
+        return count
+
     def with_note(self, request: ModelRequest) -> ModelRequest:
         last = request.messages[-1]
         if not isinstance(last, ToolMessage) or last.name != "search_knowledge":
             return request
+        note = TEXT_NOTE if self.searches(request) > 1 else TEXT_NOTE + SEARCH_AGAIN
         content = (
-            f"{last.content}\n\n{TEXT_NOTE}"
+            f"{last.content}\n\n{note}"
             if isinstance(last.content, str)
-            else [*last.content, {"type": "text", "text": TEXT_NOTE}]
+            else [*last.content, {"type": "text", "text": note}]
         )
         return request.override(
             messages=[*request.messages[:-1], last.model_copy(update={"content": content})]
