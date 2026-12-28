@@ -14,6 +14,7 @@
 | `middleware.py` | 引用校验、重试、缓存、摘要等中间件 |
 | `tool_adapter.py` | 把 MCP 工具转换为 LangChain 工具 |
 | `events.py`、`activity.py` | 把图的运行过程转换为界面事件 |
+| `citation_fix.py` | 改正模型抄错的引用编号 |
 | `memory.py`、`store.py`、`check.py` | 长期偏好与会话检查点 |
 
 ## 服务范围

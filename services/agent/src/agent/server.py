@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from .activity import stream_with_activity
+from .citation_fix import correct_citations
 from .events import graph_events
 from .images import IMAGE_PROMPT, ChatImage
 from .main import DATA_DIR, open_agent, save_static_reply
@@ -166,7 +167,7 @@ async def answer_events(request, trace, *, started=None):
                     )
                     return
             async with aclosing(
-                graph_events(graph, messages, parent_checkpoint_id=parent)
+                correct_citations(graph_events(graph, messages, parent_checkpoint_id=parent))
             ) as events:
                 async for item in events:
                     yield item
