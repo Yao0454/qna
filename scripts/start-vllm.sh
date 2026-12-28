@@ -35,6 +35,7 @@ serve() {
 # 对话模型用自带的 MTP 权重一次多预测几个字，1 个时生成快三成左右，显存够放的上下文相应变短。
 # QNA_CHAT_DRAFT=0 关闭，这时上下文可以设到 65536。
 #!   显存上限不要调高，语音朗读加载时还要约 1.7 GB，不够就会朗读失败。
+#!   重建对话模型前先运行 ./scripts/start-all.sh speech 释放朗读占的显存，否则可能启动失败。
 draft=(); [ "${QNA_CHAT_DRAFT:-1}" = 0 ] || draft=(--speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":${QNA_CHAT_DRAFT:-1}}")
 serve qna-chat "$QNA_CHAT_PORT" "$QNA_LLM_PATH" "$QNA_LLM_MODEL" \
   --max-model-len "${QNA_CHAT_CONTEXT:-36864}" --gpu-memory-utilization "${QNA_CHAT_GPU:-0.64}" --max-num-seqs 4 \
