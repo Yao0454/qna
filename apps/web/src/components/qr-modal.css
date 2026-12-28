@@ -1,0 +1,99 @@
+.workbench-dialog.qr-modal {
+  width: min(360px, calc(100vw - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+
+.qr-modal-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+.qr-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.qr-modal-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.qr-modal-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 22px 20px;
+}
+
+.qr-modal-frame {
+  padding: 10px;
+  border-radius: var(--r-md, 12px);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 18px rgba(11, 17, 14, 0.08);
+}
+
+.qr-modal-image {
+  display: block;
+  width: min(256px, calc(100vw - 96px));
+  height: min(256px, calc(100vw - 96px));
+  image-rendering: pixelated;
+}
+
+.qr-modal-url-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm, 8px);
+  background: var(--muted-surface);
+}
+
+.qr-modal-url {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.qr-modal-copy {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs, 6px);
+  background: transparent;
+  color: var(--muted);
+}
+
+.qr-modal-copy:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.qr-modal-copy[data-copied=true] {
+  color: var(--accent);
+}
+
+.qr-modal-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+}
