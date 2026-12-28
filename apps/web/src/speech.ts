@@ -1,7 +1,11 @@
 /** 本地语音服务的浏览器端：录音送去流式识别，合成的声音边收边播。 */
 
+import { takePassage } from './voice';
+
 const RETRY_MS = 2000;
 const VOICE_RATE = 24000;
+// 合成一段要 0.4 秒左右才出声，忙时更久，剩这么多秒时开始合成下一段
+const GATHER_MARGIN = 1.5;
 
 function rms(samples: ArrayLike<number>, scale: number): number {
   let sum = 0;
@@ -105,7 +109,7 @@ export interface PlayerEvents {
   onError: (message: string) => void;
 }
 
-/** 按顺序合成并连续播放多句话。前一句的声音收完就开始要下一句，中间不停顿。 */
+/** 按顺序合成并连续播放。第一句马上念；念的时候后面的句子先攒着，快念完时接成一段一起合成。 */
 export class SpeechPlayer {
   private context?: AudioContext;
   private analyser?: AnalyserNode;
@@ -167,7 +171,11 @@ export class SpeechPlayer {
     const request = new AbortController();
     this.request = request;
     try {
-      while (this.queue.length) await this.play(this.queue.shift()!, request.signal);
+      for (;;) {
+        await this.gather(request.signal);
+        if (request.signal.aborted || !this.queue.length) break;
+        await this.play(takePassage(this.queue), request.signal);
+      }
     } catch (error) {
       if (request.signal.aborted) return;
       this.stop();
@@ -177,6 +185,13 @@ export class SpeechPlayer {
     if (request.signal.aborted) return;
     this.request = undefined;
     if (this.finished) this.waitForEnd();
+  }
+
+  /** 等更多句子。没有新句子了，或者正在播的声音只剩一点时，就不再等。 */
+  private async gather(signal: AbortSignal): Promise<void> {
+    while (!signal.aborted && !this.finished && this.context && this.endsAt - this.context.currentTime > GATHER_MARGIN) {
+      await new Promise(resolve => window.setTimeout(resolve, 100));
+    }
   }
 
   private async play(text: string, signal: AbortSignal): Promise<void> {

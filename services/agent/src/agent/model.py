@@ -12,6 +12,8 @@ from langchain_openai import ChatOpenAI
 from .activity import NoteEdit, capture_reasoning
 
 REPLY_MAX_TOKENS = 40_960
+# *   每次检索后思考约 10 秒，回答质量没有提高，默认关闭，出字从十几秒降到几秒。
+THINKING = os.environ.get("QNA_MODEL_THINKING", "").lower() in {"1", "true"}
 
 
 def local_url(value: str) -> str:
@@ -128,7 +130,7 @@ def get_local_model(model_id: str) -> ChatOpenAI:
         http_async_client=_http_async_client,
         timeout=1200,
         max_retries=0,
-        extra_body={"chat_template_kwargs": {"enable_thinking": True}},
+        extra_body={"chat_template_kwargs": {"enable_thinking": THINKING}},
     )
 
 

@@ -121,8 +121,15 @@ def test_fast_lookup_preserves_full_thinking_for_analysis():
     from agent.model import local_model
     from langchain_core.messages import HumanMessage
 
+    # *   默认不思考，用 QNA_MODEL_THINKING 打开后才分快慢。
+    default = local_model._get_request_payload([HumanMessage("综合分析这几份文档的差异。")])
+    assert default["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+
     def options(prompt):
-        return local_model._get_request_payload([HumanMessage(prompt)])["extra_body"]
+        thinking = {"chat_template_kwargs": {"enable_thinking": True}}
+        return local_model._get_request_payload([HumanMessage(prompt)], extra_body=thinking)[
+            "extra_body"
+        ]
 
     assert options("查一下这份文档的发布日期。")["thinking_token_budget"] == 64
     assert "thinking_token_budget" not in options("用两句话解释这条规定为什么存在。")

@@ -114,3 +114,10 @@ export function readySentences(streamText: string, done: boolean): string[] {
   // 去掉引用后可能只剩标点，不能拿去朗读
   return splitSentences(cleanForSpeech(streamText.slice(0, end))).filter(s => /[\p{L}\p{N}]/u.test(s));
 }
+
+/** 取出排队的句子接成一段一起合成，语气才连贯。第一句总会取出，之后不超过 maxChars。 */
+export function takePassage(queue: string[], maxChars = 120): string {
+  let passage = queue.shift() ?? '';
+  while (queue.length && passage.length + queue[0].length <= maxChars) passage += queue.shift();
+  return passage;
+}

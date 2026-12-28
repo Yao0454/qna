@@ -83,3 +83,11 @@ test('phone numbers, network names and links are written the way they are spoken
   assert.equal(v.cleanForSpeech('电话 027-67842695，连 SCUEC-WLAN 或 SCUEC_Guest。'), '电话 027，67842695，连 SCUEC WLAN 或 SCUEC Guest。');
   assert.equal(v.cleanForSpeech('时间 8:30-17:00，见 https://a.edu.cn/x?y=1。'), '时间 8:30-17:00，见文字里的网址。');
 });
+
+test('queued sentences are joined into one passage within the length limit', () => {
+  const queue = ['第一句。', '第二句。', '第三句很长很长。'];
+  assert.equal(v.takePassage(queue, 8), '第一句。第二句。');
+  assert.deepEqual(queue, ['第三句很长很长。']);
+  assert.equal(v.takePassage(queue, 3), '第三句很长很长。');
+  assert.equal(v.takePassage(queue), '');
+});

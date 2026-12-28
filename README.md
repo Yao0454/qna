@@ -93,6 +93,7 @@ ssh -N -L 5173:127.0.0.1:5173 -p <端口> <用户>@<服务器>
 | `QNA_LLM_BASE_URL` | `http://127.0.0.1:8000/v1` | 模型接口地址 |
 | `QNA_SCHOOL_NAME` | 空 | 助手自我介绍时用的学校名称 |
 | `QNA_LLM_MODEL` | `Qwen3-14B-AWQ` | 对话模型 |
+| `QNA_MODEL_THINKING` | 关 | 设为 `1` 时模型先思考再回答，每次检索后要多等约 10 秒 |
 | `QNA_LLM_API_KEY` | `local` | 模型接口密钥 |
 | `QNA_MODEL_SUPPORTS_IMAGES` | 关 | 设为 `true` 时把图片直接发给模型 |
 
