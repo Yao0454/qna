@@ -11,7 +11,7 @@ from langchain_openai import ChatOpenAI
 
 from .activity import NoteEdit, capture_reasoning
 
-REPLY_MAX_TOKENS = 16_384
+REPLY_MAX_TOKENS = 8_192
 # *   查到资料后最多思考这么多 token，网页据此显示思考摘要。不限制时要多等约 10 秒，回答质量没有提高。
 # *   设为 0 就不思考。
 THINKING_TOKENS = int(os.environ.get("QNA_THINKING_TOKENS") or 128)

@@ -31,12 +31,13 @@ serve() {
 }
 
 # 两个模型共用一张 24G 显卡，其余显存留作余量。MinerU 默认用 CPU，不占显存。
-# 上下文长度减去后端单次回复上限（16384）就是留给提问和资料的长度。
+# 上下文长度减去后端单次回复上限（8192）就是留给提问和资料的长度。
 # 对话模型用自带的 MTP 权重一次多预测几个字，1 个时生成快三成左右，显存够放的上下文相应变短。
 # QNA_CHAT_DRAFT=0 关闭，这时上下文可以设到 65536。
+#!   显存上限不要调高，语音朗读加载时还要约 1.7 GB，不够就会朗读失败。
 draft=(); [ "${QNA_CHAT_DRAFT:-1}" = 0 ] || draft=(--speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":${QNA_CHAT_DRAFT:-1}}")
 serve qna-chat "$QNA_CHAT_PORT" "$QNA_LLM_PATH" "$QNA_LLM_MODEL" \
-  --max-model-len "${QNA_CHAT_CONTEXT:-40960}" --gpu-memory-utilization "${QNA_CHAT_GPU:-0.65}" --max-num-seqs 4 \
+  --max-model-len "${QNA_CHAT_CONTEXT:-36864}" --gpu-memory-utilization "${QNA_CHAT_GPU:-0.64}" --max-num-seqs 4 \
   --language-model-only --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder "${draft[@]}"
 serve qna-embed "$QNA_EMBED_PORT" "$QNA_EMBED_PATH" "$QNA_EMBED_MODEL" \
   --runner pooling --max-model-len 4096 --gpu-memory-utilization "${QNA_EMBED_GPU:-0.09}" --max-num-seqs 16
