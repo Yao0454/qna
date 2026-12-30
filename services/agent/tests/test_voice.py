@@ -5,6 +5,7 @@ from agent import server
 from agent.model import NO_THINKING
 from agent.voice import (
     SEARCH_AGAIN,
+    SERVICE_CENTER,
     TEXT_NOTE,
     VOICE_INSTRUCTION,
     VOICE_MARK,
@@ -105,3 +106,13 @@ def test_names_missing_from_the_results_are_pointed_out():
         ModelRequest(model=None, messages=[asked, found("L2TP 客户端")])
     )
     assert "名称核对" in spoken.messages[-1].text
+
+
+def test_service_center_reaches_every_prompt():
+    from agent import assemble, tool_adapter
+
+    prompt = next(v for v in vars(assemble).values() if isinstance(v, str) and "# 小塔" in v)
+    texts = (prompt, TEXT_NOTE, VOICE_INSTRUCTION, tool_adapter.NOT_FOUND_HINT)
+    for text in texts:
+        assert SERVICE_CENTER in text
+        assert "{" not in text

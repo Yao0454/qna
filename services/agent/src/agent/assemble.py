@@ -26,7 +26,7 @@ from .memory import memory, remember_preference
 from .middleware import LookupFirstMiddleware, middleware
 from .scope import create_reply_tool
 from .subagents import SKILL_ROOT, build_subagents
-from .voice import CompleteAnswerMiddleware, VoiceMiddleware
+from .voice import SERVICE_CENTER, CompleteAnswerMiddleware, VoiceMiddleware
 
 # *   提示词里的学校名称，没有配置时用“学校”代替。
 SCHOOL = os.environ.get("QNA_SCHOOL_NAME", "").strip() or "学校"
@@ -35,6 +35,7 @@ PROMPT = (
     .read_text(encoding="utf-8")
     .strip()
     .replace("{school}", SCHOOL)
+    .replace("{service_center}", SERVICE_CENTER)
 )
 # *   允许父图直接调用的 MCP 工具名，None 表示全部开放。
 # *   只想交给专职子代理的工具，在这里改成白名单并把它排除。

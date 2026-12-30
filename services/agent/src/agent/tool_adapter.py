@@ -15,6 +15,7 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.types import CallToolResult, PaginatedRequestParams, Tool
 
 from .model import local_url
+from .voice import SERVICE_CENTER
 
 # *   可以接多个 MCP 服务，地址用逗号分隔。默认依次是知识库检索和资料入库。
 mcp_urls = [
@@ -29,7 +30,7 @@ mcp_urls = [
 # *   没查到时，小模型爱推荐并不存在的主题、编造部门和渠道，同样在结果旁边提醒。
 NOT_FOUND_HINT = (
     "\n\n如果这些内容没有回答用户的问题，只回答一句“这个问题我暂时没查到，"
-    "建议向学校相关部门确认一下”，不要说知识库或资料里没有收录什么。"
+    f"可以到{SERVICE_CENTER}咨询”，不要说知识库或资料里没有收录什么。"
     "不要猜具体是哪个部门、网站或公众号，也不要列举其他可以查询的主题。"
 )
 
